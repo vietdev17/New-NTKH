@@ -12,7 +12,7 @@ import { useProducts } from '@/hooks/use-products';
 import { formatPrice } from '@/lib/utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { categoryService } from '@/services/category.service';
 import { orderService } from '@/services/order.service';
 import { STORE } from '@/lib/store-info';
@@ -41,7 +41,6 @@ export default function POSPage() {
     addToCart, clearCart, getTotal, cart, coupon,
     selectedCustomerId, selectedCustomer,
   } = usePosStore();
-  const queryClient = useQueryClient();
 
   // Shipping address
   const [shipName, setShipName] = useState('');
@@ -95,15 +94,6 @@ export default function POSPage() {
 
   const [orderResult, setOrderResult] = useState<any>(null);
 
-  const createOrder = useMutation({
-    mutationFn: (data: any) => orderService.createPosOrder(data),
-    onSuccess: (result: any) => {
-      queryClient.invalidateQueries({ queryKey: ['pos-orders'] });
-      setOrderResult(result);
-      setPaymentOpen(true);
-    },
-  });
-
   const { data: categories } = useQuery({
     queryKey: ['categories-pos'],
     queryFn: () => categoryService.getCategories({ limit: 100 }),
@@ -126,7 +116,7 @@ export default function POSPage() {
       quantity: 1,
       image: product.images?.[0],
     });
-    toast.success(`Da them ${product.name}`, { duration: 1000 });
+    toast.success(`Đã thêm ${product.name}`, { duration: 1000 });
   };
 
   const cartItems = cart.map((item) => ({
@@ -147,7 +137,7 @@ export default function POSPage() {
     cashReceived?: number,
     depositAmount?: number
   ) => {
-    const baseCustomerName = cust?.fullName || shipName || 'Khach le';
+    const baseCustomerName = cust?.fullName || shipName || 'Khách lẻ';
     const baseCustomerPhone = cust?.phone || shipPhone || '0000000000';
 
     const orderData: any = isDelivery
@@ -179,7 +169,7 @@ export default function POSPage() {
           customerId: selectedCustomerId || undefined,
           customerName: baseCustomerName,
           customerPhone: baseCustomerPhone,
-          paymentMethod: paymentMethod.startsWith('deposit') ? 'cash' : paymentMethod,
+          paymentMethod,
           couponCode: coupon?.code,
           cashReceived: paymentMethod === 'cash' ? cashReceived : undefined,
           depositAmount: depositAmount,
@@ -188,8 +178,9 @@ export default function POSPage() {
     try {
       const result = await orderService.createPosOrder(orderData);
       setOrderResult(result);
+      return result;
     } catch (e: any) {
-      toast.error(e.message || 'Thanh toan that bai');
+      toast.error(e.message || 'Thanh toán thất bại');
       throw e;
     }
   };
@@ -220,14 +211,14 @@ export default function POSPage() {
         <div className="bg-white border-b px-4 py-3 flex gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tim san pham..." className="pl-9 h-9" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm sản phẩm..." className="pl-9 h-9" />
           </div>
           <Select value={category} onValueChange={setCategory}>
             <SelectTrigger className="w-36 h-9">
-              <SelectValue placeholder="Danh muc" />
+              <SelectValue placeholder="Danh mục" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Tat ca</SelectItem>
+              <SelectItem value="all">Tất cả</SelectItem>
               {((categories as any)?.data || []).map((c: any) => (
                 <SelectItem key={c._id} value={c.slug}>{c.name}</SelectItem>
               ))}
@@ -259,7 +250,7 @@ export default function POSPage() {
                 </button>
               ))}
               {products.length === 0 && !isLoading && (
-                <div className="col-span-full text-center py-12 text-gray-400">Khong tim thay san pham</div>
+                <div className="col-span-full text-center py-12 text-gray-400">Không tìm thấy sản phẩm</div>
               )}
             </div>
           )}
@@ -278,7 +269,7 @@ export default function POSPage() {
               }`}
             >
               <ShoppingBag className="h-4 w-4" />
-              Tai quay
+              Tại quầy
             </button>
             <button
               onClick={() => setIsDelivery(true)}
@@ -287,14 +278,14 @@ export default function POSPage() {
               }`}
             >
               <Truck className="h-4 w-4" />
-              Giao hang
+              Giao hàng
             </button>
           </div>
 
           {/* Shipping address form */}
           {isDelivery && (
             <div className="mt-2 space-y-2 bg-white rounded-lg border border-gray-200 p-3">
-              <p className="text-xs font-semibold text-gray-500 uppercase">Dia chi giao hang</p>
+              <p className="text-xs font-semibold text-gray-500 uppercase">Địa chỉ giao hàng</p>
 
               {/* Saved addresses */}
               {showSavedAddresses && (
@@ -312,8 +303,8 @@ export default function POSPage() {
                       <div className="flex items-start gap-2">
                         <div className="flex-1 min-w-0">
                           <p className="font-medium truncate">
-                            {addr.label || 'Dia chi ' + (idx + 1)}
-                            {addr.isDefault && <span className="ml-1 text-primary-500">(Mac dinh)</span>}
+                            {addr.label || 'Địa chỉ ' + (idx + 1)}
+                            {addr.isDefault && <span className="ml-1 text-primary-500">(Mặc định)</span>}
                           </p>
                           <p className="text-gray-500 mt-0.5 line-clamp-2">
                             {[addr.street, addr.ward, addr.district, addr.province].filter(Boolean).join(', ')}
@@ -334,7 +325,7 @@ export default function POSPage() {
                         : 'border-gray-200 hover:border-gray-300'
                     }`}
                   >
-                    Nhap dia chi khac...
+                    Nhập địa chỉ khác...
                   </button>
                 </div>
               )}
@@ -344,31 +335,31 @@ export default function POSPage() {
                 <div className="space-y-2">
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <Label className="text-xs">Ho ten *</Label>
-                      <Input value={shipName} onChange={(e) => setShipName(e.target.value)} placeholder="Nguyen Van A" className="h-7 text-xs" />
+                      <Label className="text-xs">Họ tên *</Label>
+                      <Input value={shipName} onChange={(e) => setShipName(e.target.value)} placeholder="Nguyễn Văn A" className="h-7 text-xs" />
                     </div>
                     <div>
-                      <Label className="text-xs">So dien thoai *</Label>
+                      <Label className="text-xs">Số điện thoại *</Label>
                       <Input value={shipPhone} onChange={(e) => setShipPhone(e.target.value)} placeholder="0912 345 678" className="h-7 text-xs" />
                     </div>
                   </div>
                   <div>
-                    <Label className="text-xs">Dia chi cu the</Label>
-                    <Input value={shipStreet} onChange={(e) => setShipStreet(e.target.value)} placeholder="So nha, duong..." className="h-7 text-xs" />
+                    <Label className="text-xs">Địa chỉ cụ thể</Label>
+                    <Input value={shipStreet} onChange={(e) => setShipStreet(e.target.value)} placeholder="Số nhà, đường..." className="h-7 text-xs" />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <Label className="text-xs">Phuong/Xa</Label>
-                      <Input value={shipWard} onChange={(e) => setShipWard(e.target.value)} placeholder="Phuong 1" className="h-7 text-xs" />
+                      <Label className="text-xs">Phường/Xã</Label>
+                      <Input value={shipWard} onChange={(e) => setShipWard(e.target.value)} placeholder="Phường 1" className="h-7 text-xs" />
                     </div>
                     <div>
-                      <Label className="text-xs">Quan/Huyen</Label>
-                      <Input value={shipDistrict} onChange={(e) => setShipDistrict(e.target.value)} placeholder="Quan 1" className="h-7 text-xs" />
+                      <Label className="text-xs">Quận/Huyện</Label>
+                      <Input value={shipDistrict} onChange={(e) => setShipDistrict(e.target.value)} placeholder="Quận 1" className="h-7 text-xs" />
                     </div>
                   </div>
                   <div>
-                    <Label className="text-xs">Tinh/TP</Label>
-                    <Input value={shipProvince} onChange={(e) => setShipProvince(e.target.value)} placeholder="TP Ho Chi Minh" className="h-7 text-xs" />
+                    <Label className="text-xs">Tỉnh/TP</Label>
+                    <Input value={shipProvince} onChange={(e) => setShipProvince(e.target.value)} placeholder="TP Hồ Chí Minh" className="h-7 text-xs" />
                   </div>
                 </div>
               )}
@@ -389,7 +380,6 @@ export default function POSPage() {
         onOpenChange={handlePaymentClose}
         total={getTotal()}
         onConfirm={handlePayment}
-        isLoading={createOrder.isPending}
         customer={cust ? {
           fullName: cust.fullName,
           phone: cust.phone || shipPhone,

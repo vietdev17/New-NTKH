@@ -283,8 +283,12 @@ export class ShipperService {
       note: 'Shipper xác nhận đã giao hàng',
     } as any);
 
-    // Nếu thanh toán COD, đánh dấu đã thanh toán
+    // Nếu thanh toán COD (hoặc đơn đặt cọc giao hàng), ghi nhận số tiền thu hồi
+    // và đánh dấu đã thanh toán hết (deposit + phần thu hồi = total).
     if (order.paymentMethod === PaymentMethod.COD) {
+      const deposit = order.depositAmount || 0;
+      order.collectedAmount =
+        dto.collectedAmount ?? Math.max(0, order.total - deposit);
       order.paymentStatus = 'paid';
     }
 

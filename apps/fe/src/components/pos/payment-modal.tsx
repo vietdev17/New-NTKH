@@ -1,7 +1,7 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CreditCard, Banknote, Building2, CheckCircle, Printer, Loader2, Wallet } from 'lucide-react';
+import { Banknote, Building2, CheckCircle, Printer, Loader2, Wallet, FileText } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,7 +16,7 @@ interface PaymentModalProps {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   total: number;
-  onConfirm: (paymentMethod: string, cashReceived?: number, depositAmount?: number) => void;
+  onConfirm: (paymentMethod: string, cashReceived?: number, depositAmount?: number) => Promise<any>;
   isLoading?: boolean;
   customer?: { fullName: string; phone: string; address?: string } | null;
   cashierName?: string;
@@ -37,22 +37,43 @@ export function PaymentModal({ open, onOpenChange, total, onConfirm, isLoading, 
   const [depositPercent, setDepositPercent] = useState(50);
   const [showReceipt, setShowReceipt] = useState(false);
   const [orderResult, setOrderResult] = useState<any>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [paper, setPaper] = useState<'thermal' | 'a4'>('thermal');
   const receiptRef = useRef<HTMLDivElement>(null);
+  // Moi don chi tu dong in 1 lan, tranh in lap khi re-render.
+  const printedOrderRef = useRef<string | null>(null);
 
-  // Reset when modal opens
+  // Reset when modal opens. Mac dinh "tien khach dua" = dung tong tien de nut
+  // thanh toan luon bam duoc (truoc day de trong lam nut bi disable im lang).
   useEffect(() => {
     if (open) {
       setMethod('cash');
-      setCashReceived('');
+      setCashReceived(total > 0 ? String(total) : '');
       setDepositAmount('');
       setDepositPercent(50);
       setShowReceipt(false);
       setOrderResult(null);
+      setPaper('thermal');
+      printedOrderRef.current = null;
     }
-  }, [open]);
+  }, [open, total]);
+
+  // Sau khi thanh toan thanh cong: hien hoa don va tu dong mo hop thoai in.
+  useEffect(() => {
+    if (!orderResult) return;
+    const key = orderResult.orderNumber || orderResult._id || 'pos-order';
+    if (printedOrderRef.current === key) return;
+    printedOrderRef.current = key;
+
+    setShowReceipt(true);
+    setPaper('thermal');
+    const timer = setTimeout(() => {
+      window.print();
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [orderResult]);
 
   const isDeposit = method === 'deposit_cash' || method === 'deposit_bank';
-  const isBank = method === 'bank_transfer' || method === 'deposit_bank';
 
   const change = method === 'cash' && cashReceived ? Math.max(0, Number(cashReceived) - total) : 0;
 
@@ -64,50 +85,85 @@ export function PaymentModal({ open, onOpenChange, total, onConfirm, isLoading, 
 
   const remainingAmount = isDeposit ? Math.max(0, total - depositValue) : 0;
 
-  const handlePrint = () => {
+  const printWith = (p: 'thermal' | 'a4') => {
+    setPaper(p);
     setShowReceipt(true);
+    // Cho React render lai layout giay in truoc khi goi print.
     setTimeout(() => {
       window.print();
-    }, 300);
+    }, 200);
   };
 
-  const handleConfirm = () => {
+  const handlePrint = () => printWith('thermal');
+
+  const handleConfirm = async () => {
     let finalMethod = method;
     if (isDeposit) {
       finalMethod = method === 'deposit_cash' ? 'deposit_cash' : 'deposit_bank';
     }
 
-    if (isDeposit) {
-      onConfirm(finalMethod, undefined, depositValue);
-    } else if (method === 'cash') {
-      onConfirm('cash', Number(cashReceived));
-    } else {
-      onConfirm('bank_transfer');
+    setSubmitting(true);
+    try {
+      let result;
+      if (isDeposit) {
+        result = await onConfirm(finalMethod, undefined, depositValue);
+      } else if (method === 'cash') {
+        result = await onConfirm('cash', Number(cashReceived));
+      } else {
+        result = await onConfirm('bank_transfer');
+      }
+      setOrderResult(result);
+    } catch {
+      // Parent already shows the error toast; keep the modal open for retry.
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  // Build a fake order for receipt display
+  // Hoa don uu tien lay tu don hang that do server tra ve, fallback ve gio hang.
+  const serverItems = Array.isArray(orderResult?.items)
+    ? orderResult.items.map((it: any) => ({
+        name: it.productName || it.name || '',
+        variantLabel:
+          it.variantSku ||
+          [it.variantInfo?.colorName, it.variantInfo?.dimensionLabel]
+            .filter(Boolean)
+            .join(' - ') ||
+          undefined,
+        quantity: it.quantity,
+        unitPrice: it.unitPrice,
+        total: it.totalPrice ?? it.unitPrice * it.quantity,
+      }))
+    : null;
+
   const receiptOrder = {
-    orderNumber: orderResult?.orderNumber || 'POS-...',
+    orderNumber: orderResult?.orderNumber || orderResult?._id || 'POS-...',
     createdAt: orderResult?.createdAt || new Date().toISOString(),
-    items: cartItems || [],
-    subtotal: cartItems ? cartItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0) : total,
-    discountAmount: 0,
-    total,
-    paidAmount: isDeposit ? depositValue : (method === 'cash' ? Number(cashReceived) : total),
-    paymentMethod: isDeposit ? 'deposit' : method,
-    customer: customer ? { fullName: customer.fullName, phone: customer.phone, address: customer.address } : null,
-    cashReceived: method === 'cash' ? Number(cashReceived) : undefined,
-    changeAmount: change > 0 ? change : undefined,
+    items: serverItems && serverItems.length > 0 ? serverItems : cartItems || [],
+    subtotal: orderResult?.subtotal ?? (cartItems ? cartItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0) : total),
+    discountAmount: orderResult?.discountAmount ?? 0,
+    total: orderResult?.total ?? total,
+    shippingFee: orderResult?.shippingFee ?? 0,
+    paidAmount: isDeposit
+      ? orderResult?.depositAmount ?? depositValue
+      : orderResult?.total ?? total,
+    depositAmount: isDeposit ? orderResult?.depositAmount ?? depositValue : undefined,
+    paymentMethod: isDeposit ? 'deposit' : orderResult?.paymentMethod ?? method,
+    customer: orderResult?.customerName
+      ? { fullName: orderResult.customerName, phone: orderResult.customerPhone }
+      : customer
+      ? { fullName: customer.fullName, phone: customer.phone, address: customer.address }
+      : null,
+    cashReceived: isDeposit ? undefined : orderResult?.cashReceived ?? (method === 'cash' ? Number(cashReceived) : undefined),
+    changeAmount: orderResult?.changeAmount ?? (change > 0 ? change : undefined),
   };
 
-  const canConfirm = isLoading
-    ? false
-    : isDeposit
-    ? depositValue > 0 && depositValue <= total
-    : method === 'cash'
-    ? Number(cashReceived) >= total
-    : true;
+  const cashEnough = method !== 'cash' || isDeposit || Number(cashReceived) >= total;
+  const depositValid = !isDeposit || (depositValue > 0 && depositValue <= total);
+
+  const busy = submitting || isLoading;
+
+  const canConfirm = busy ? false : cashEnough && depositValid;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -134,31 +190,36 @@ export function PaymentModal({ open, onOpenChange, total, onConfirm, isLoading, 
                   {isDeposit ? 'Đặt cọc thành công!' : 'Thanh toán thành công!'}
                 </p>
                 <p className="text-sm text-gray-500">
-                  Ma don: <span className="font-mono font-medium">{orderResult.orderNumber}</span>
+                  Mã đơn: <span className="font-mono font-medium">{orderResult.orderNumber || orderResult._id}</span>
                 </p>
+                <p className="text-xs text-gray-400 mt-1">Hóa đơn đang được tự động in...</p>
                 {isDeposit && (
                   <div className="mt-2 bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm space-y-1">
                     <div className="flex justify-between">
-                      <span className="text-amber-700">Da coc:</span>
+                      <span className="text-amber-700">Đã cọc:</span>
                       <span className="font-bold text-amber-800">{formatPrice(depositValue)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-amber-700">Con lai:</span>
+                      <span className="text-amber-700">Còn lại:</span>
                       <span className="font-bold text-amber-800">{formatPrice(remainingAmount)}</span>
                     </div>
                   </div>
                 )}
               </div>
 
-              <div className="flex gap-3">
-                <Button variant="outline" className="flex-1 gap-2" onClick={handlePrint}>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" className="gap-2" onClick={handlePrint}>
                   <Printer className="h-4 w-4" />
-                  In hoa don
+                  In 80mm
                 </Button>
-                <Button className="flex-1" onClick={() => onOpenChange(false)}>
-                  Don moi
+                <Button variant="outline" className="gap-2" onClick={() => printWith('a4')}>
+                  <FileText className="h-4 w-4" />
+                  In A4 / PDF
                 </Button>
               </div>
+              <Button className="w-full" onClick={() => onOpenChange(false)}>
+                Đơn mới
+              </Button>
             </motion.div>
           )}
         </AnimatePresence>
@@ -182,7 +243,13 @@ export function PaymentModal({ open, onOpenChange, total, onConfirm, isLoading, 
                   return (
                     <button
                       key={m.value}
-                      onClick={() => setMethod(m.value)}
+                      onClick={() => {
+                        setMethod(m.value);
+                        // Khi chon tien mat, neu o tien khach dua dang trong thi dien dung tong tien.
+                        if (m.value === 'cash' && !cashReceived) {
+                          setCashReceived(String(total));
+                        }
+                      }}
                       className={cn(
                         'flex flex-col items-center gap-1 p-3 rounded-xl border-2 transition-all',
                         selected
@@ -251,11 +318,11 @@ export function PaymentModal({ open, onOpenChange, total, onConfirm, isLoading, 
                 {depositValue > 0 && (
                   <div className="bg-success-50 rounded-lg p-3 space-y-1">
                     <div className="flex justify-between text-sm">
-                      <span className="text-success-700">Da coc:</span>
+                      <span className="text-success-700">Đã cọc:</span>
                       <span className="font-bold text-success-800">{formatPrice(depositValue)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-amber-700">Con lai (COD):</span>
+                      <span className="text-amber-700">Còn lại (COD):</span>
                       <span className="font-bold text-amber-800">{formatPrice(remainingAmount)}</span>
                     </div>
                   </div>
@@ -299,10 +366,10 @@ export function PaymentModal({ open, onOpenChange, total, onConfirm, isLoading, 
                 </div>
                 {/* Quick full amount */}
                 <button
-                  onClick={() => setCashReceived(String(Math.ceil(total / 1000) * 1000))}
+                  onClick={() => setCashReceived(String(total))}
                   className="w-full text-xs text-primary-600 hover:text-primary-700 py-1"
                 >
-                  Đúng số tiền — tap here
+                  Đúng số tiền — chạm tại đây
                 </button>
               </motion.div>
             )}
@@ -321,23 +388,35 @@ export function PaymentModal({ open, onOpenChange, total, onConfirm, isLoading, 
               </motion.div>
             )}
 
+            {/* ===== VALIDATION HINT ===== */}
+            {method === 'cash' && !isDeposit && Number(cashReceived) < total && (
+              <p className="text-xs text-red-500 text-center">
+                Tiền khách đưa phải tối thiểu {formatPrice(total)}
+              </p>
+            )}
+            {isDeposit && !depositValid && (
+              <p className="text-xs text-red-500 text-center">
+                Số tiền đặt cọc phải lớn hơn 0 và không vượt quá {formatPrice(total)}
+              </p>
+            )}
+
             {/* ===== CONFIRM BUTTON ===== */}
             <Button
               className="w-full h-12 gap-2 text-base font-semibold"
               onClick={handleConfirm}
               disabled={!canConfirm}
             >
-              {isLoading ? (
+              {busy ? (
                 <>
                   <Loader2 className="h-5 w-5 animate-spin" />
-                  Đang xu ly...
+                  Đang xử lý...
                 </>
               ) : (
                 <>
                   <CheckCircle className="h-5 w-5" />
                   {isDeposit
-                    ? `Xac nhan dat coc ${formatPrice(depositValue)}`
-                    : 'Xac nhan thanh toan'}
+                    ? `Xác nhận đặt cọc ${formatPrice(depositValue)}`
+                    : 'Xác nhận thanh toán'}
                 </>
               )}
             </Button>
@@ -346,11 +425,12 @@ export function PaymentModal({ open, onOpenChange, total, onConfirm, isLoading, 
 
         {/* Hidden receipt for printing */}
         {showReceipt && (
-          <div className="hidden print:block fixed inset-0 z-[-1]">
+          <div className="hidden print:block fixed inset-0 z-[9999] bg-white">
             <Receipt
               ref={receiptRef}
               order={receiptOrder}
               cashierName={cashierName}
+              paper={paper}
             />
           </div>
         )}

@@ -130,6 +130,18 @@ export default function AdminOrderDetailPage() {
               <dt className="text-gray-500">TT thanh toán</dt>
               <dd><StatusBadge status={o.paymentStatus} type="payment" /></dd>
             </div>
+            {o.depositAmount > 0 && (
+              <div className="flex justify-between">
+                <dt className="text-gray-500">Đã đặt cọc</dt>
+                <dd className="font-medium text-amber-700">{formatPrice(o.depositAmount)}</dd>
+              </div>
+            )}
+            {o.paymentMethod === 'cod' && o.collectedAmount > 0 && (
+              <div className="flex justify-between">
+                <dt className="text-gray-500">Shipper thu hộ</dt>
+                <dd className="font-medium text-success-600">{formatPrice(o.collectedAmount)}</dd>
+              </div>
+            )}
             {o.isPosOrder && (
               <div className="flex justify-between">
                 <dt className="text-gray-500">Loại</dt>

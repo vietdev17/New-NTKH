@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   BadRequestException,
   ForbiddenException,
@@ -34,6 +35,8 @@ import { calculateShippingFee } from './constants/shipping-fees.constant';
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
     @InjectModel(Product.name) private productModel: Model<ProductDocument>,
@@ -258,12 +261,20 @@ export class OrdersService {
         );
       }
 
-      // 10. Thông báo + Socket
-      await this.notificationsService.notifyOrderCreated(order);
+      // 10. Thông báo + Socket (khong duoc lam hong ket qua tao don)
+      try {
+        await this.notificationsService.notifyOrderCreated(order);
+      } catch (notifyError) {
+        this.logger.warn(
+          `notifyOrderCreated that bai cho don ${order.orderNumber}: ${notifyError}`,
+        );
+      }
 
       return order;
     } catch (error) {
-      await session.abortTransaction();
+      if (session.inTransaction()) {
+        await session.abortTransaction();
+      }
       throw error;
     } finally {
       session.endSession();
@@ -388,20 +399,14 @@ export class OrdersService {
       const total = subtotal - discountAmount;
 
       // ===== DEPOSIT LOGIC =====
-      const isDeposit =
-        dto.paymentMethod === 'deposit_cash' ||
-        dto.paymentMethod === 'deposit_bank';
+      // Don dat coc khi dto.depositAmount > 0 (FE gui kem so tien dat coc)
       const depositAmount = dto.depositAmount || 0;
+      const isDeposit = depositAmount > 0;
 
-      if (isDeposit) {
-        if (depositAmount <= 0) {
-          throw new BadRequestException('So tien dat coc phai lon hon 0');
-        }
-        if (depositAmount > total) {
-          throw new BadRequestException(
-            `So tien dat coc (${depositAmount}) khong duoc lon hon tong tien (${total})`,
-          );
-        }
+      if (isDeposit && depositAmount > total) {
+        throw new BadRequestException(
+          `So tien dat coc (${depositAmount}) khong duoc lon hon tong tien (${total})`,
+        );
       }
 
       // ===== CASH VALIDATION =====
@@ -427,8 +432,11 @@ export class OrdersService {
       let note = 'Don POS - xac nhan ngay';
 
       if (isDeposit) {
-        // Deposit order: confirmed + partial payment
-        orderStatus = OrderStatus.CONFIRMED;
+        // Deposit order: partial payment. Neu giao hang thi van chuyen sang
+        // trang thai chuan bi giao, khong chi xac nhan tai quay.
+        orderStatus = hasShipping
+          ? OrderStatus.PREPARING
+          : OrderStatus.CONFIRMED;
         paymentStatus = PaymentStatus.PARTIAL;
         note = `Don POS - dat coc ${new Intl.NumberFormat('vi-VN', {
           style: 'currency',
@@ -442,6 +450,13 @@ export class OrdersService {
       }
 
       const orderNumber = await this.generateOrderNumber(session);
+
+      const finalPaymentMethod =
+        dto.paymentMethod === 'deposit_cash'
+          ? PaymentMethod.CASH
+          : dto.paymentMethod === 'deposit_bank'
+          ? PaymentMethod.BANK_TRANSFER
+          : (dto.paymentMethod as any);
 
       const [order] = await this.orderModel.create(
         [
@@ -460,11 +475,7 @@ export class OrdersService {
             shippingFee: hasShipping ? 0 : 0,
             total,
             status: orderStatus,
-            paymentMethod: isDeposit
-              ? dto.paymentMethod === 'deposit_cash'
-                ? PaymentMethod.CASH
-                : PaymentMethod.BANK_TRANSFER
-              : (dto.paymentMethod as any),
+            paymentMethod: finalPaymentMethod,
             paymentStatus,
             // Shipping address
             shippingFullName,
@@ -479,11 +490,14 @@ export class OrdersService {
             couponCode: dto.couponCode?.toUpperCase() || null,
             isPosOrder: true,
             createdBy: new Types.ObjectId(staffId),
+            depositAmount: isDeposit ? depositAmount : null,
             cashReceived:
-              dto.paymentMethod === 'cash'
+              isDeposit
+                ? finalPaymentMethod === PaymentMethod.CASH
+                  ? depositAmount
+                  : null
+                : dto.paymentMethod === 'cash'
                 ? dto.cashReceived || null
-                : isDeposit && dto.paymentMethod === 'deposit_cash'
-                ? depositAmount
                 : null,
             changeAmount,
             statusHistory: [
@@ -501,12 +515,21 @@ export class OrdersService {
 
       await session.commitTransaction();
 
-      // Thong bao + Socket (POS)
-      await this.notificationsService.notifyOrderCreated(order);
+      // Thong bao + Socket (POS). Loi thong bao khong duoc lam hong ket qua
+      // thanh toan vi don da duoc commit.
+      try {
+        await this.notificationsService.notifyOrderCreated(order);
+      } catch (notifyError) {
+        this.logger.warn(
+          `notifyOrderCreated that bai cho don ${order.orderNumber}: ${notifyError}`,
+        );
+      }
 
       return order;
     } catch (error) {
-      await session.abortTransaction();
+      if (session.inTransaction()) {
+        await session.abortTransaction();
+      }
       throw error;
     } finally {
       session.endSession();
@@ -938,7 +961,9 @@ export class OrdersService {
 
       return order;
     } catch (error) {
-      await session.abortTransaction();
+      if (session.inTransaction()) {
+        await session.abortTransaction();
+      }
       throw error;
     } finally {
       session.endSession();

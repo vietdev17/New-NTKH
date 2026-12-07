@@ -59,8 +59,8 @@ export const shipperService = {
   rejectOrder: async (orderId: string): Promise<void> => {
     await api.post(`/shipper/orders/${orderId}/reject`);
   },
-  deliverOrder: async (orderId: string, proofImage?: string): Promise<void> => {
-    await api.post(`/shipper/orders/${orderId}/deliver`, { proofImage });
+  deliverOrder: async (orderId: string, proofImage?: string, collectedAmount?: number): Promise<void> => {
+    await api.post(`/shipper/orders/${orderId}/deliver`, { proofImage, collectedAmount });
   },
   // Admin
   getShippers: async (params?: QueryParams): Promise<{ data: Shipper[]; meta: any }> => {

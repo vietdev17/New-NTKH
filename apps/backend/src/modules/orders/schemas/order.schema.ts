@@ -193,6 +193,14 @@ export class Order extends Document {
   @Prop({ min: 0 })
   changeAmount?: number;
 
+  // Dat coc
+  @Prop({ min: 0, default: 0 })
+  depositAmount?: number;
+
+  // So tien shipper thu hoi khi giao hang (COD / phan con lai)
+  @Prop({ min: 0, default: 0 })
+  collectedAmount?: number;
+
   @Prop()
   deliveryProofImage?: string;
 

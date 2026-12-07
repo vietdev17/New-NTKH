@@ -136,7 +136,7 @@ export function PosCart({ onCheckout }: PosCartProps) {
       applyCoupon(result as any);
       toast.success('Áp dụng mã giảm giá thành công!');
     } catch (e: any) {
-      toast.error(e.message || 'Ma khong hop le');
+      toast.error(e.message || 'Mã không hợp lệ');
     } finally {
       setApplyingCoupon(false);
     }

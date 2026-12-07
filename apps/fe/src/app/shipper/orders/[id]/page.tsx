@@ -28,6 +28,9 @@ export default function ShipperOrderDetailPage() {
 
   const o = order as any;
   const isDelivering = o?.status === 'in_transit' || o?.status === 'shipping';
+  const isCod = o?.paymentMethod === 'cod';
+  const deposit = Number(o?.depositAmount || 0);
+  const codRemaining = isCod ? Math.max(0, (o?.total || 0) - deposit) : 0;
 
   // GPS tracking - only when delivering
   const geo = useGeolocation({
@@ -46,7 +49,7 @@ export default function ShipperOrderDetailPage() {
 
   // Deliver mutation
   const deliverMutation = useMutation({
-    mutationFn: () => shipperService.deliverOrder(id, proofImage || undefined),
+    mutationFn: () => shipperService.deliverOrder(id, proofImage || undefined, isCod ? codRemaining : undefined),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['order', id] });
       queryClient.invalidateQueries({ queryKey: ['shipper'] });
@@ -167,11 +170,25 @@ export default function ShipperOrderDetailPage() {
             ))}
           </div>
           <div className="border-t mt-3 pt-3 flex justify-between font-bold">
-            <span>{o.paymentMethod === 'cod' ? 'Thu COD' : 'Đã thanh toán'}</span>
+            <span>{isCod ? (deposit > 0 ? 'Thu COD (còn lại)' : 'Thu COD') : 'Đã thanh toán'}</span>
             <span className="text-primary-600">
-              {o.paymentMethod === 'cod' ? formatPrice(o.total) : formatPrice(o.total)}
+              {formatPrice(isCod ? codRemaining : o.total)}
             </span>
           </div>
+          {deposit > 0 && (
+            <div className="mt-2 bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm space-y-1">
+              <div className="flex justify-between">
+                <span className="text-amber-700">Đã đặt cọc</span>
+                <span className="font-bold text-amber-800">{formatPrice(deposit)}</span>
+              </div>
+              {isCod && (
+                <div className="flex justify-between">
+                  <span className="text-amber-700">Còn lại thu khi giao</span>
+                  <span className="font-bold text-amber-800">{formatPrice(codRemaining)}</span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -195,6 +212,12 @@ export default function ShipperOrderDetailPage() {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-gray-500">Chụp ảnh chứng minh đã giao hàng thành công</p>
+            {isCod && (
+              <div className="bg-primary-50 border border-primary-200 rounded-lg p-3 text-sm flex justify-between">
+                <span className="text-primary-700">Thu hộ khi giao hàng</span>
+                <span className="font-bold text-primary-700">{formatPrice(codRemaining)}</span>
+              </div>
+            )}
 
             {/* Camera/Upload */}
             <div className="border-2 border-dashed border-gray-200 rounded-xl p-6 text-center">

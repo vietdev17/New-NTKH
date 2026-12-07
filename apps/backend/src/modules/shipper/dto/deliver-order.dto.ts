@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, MaxLength } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, MaxLength, IsNumber, Min } from 'class-validator';
 
 export class DeliverOrderDto {
   @IsNotEmpty({ message: 'Anh chung minh giao hang la bat buoc' })
@@ -9,4 +9,9 @@ export class DeliverOrderDto {
   @IsString()
   @MaxLength(500)
   note?: string; // Ghi chu khi giao (VD: "De o bao ve")
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  collectedAmount?: number; // So tien shipper thu hoi khi giao (COD / phan con lai cua don dat coc)
 }

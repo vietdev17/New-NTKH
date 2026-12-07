@@ -39,6 +39,7 @@ export interface Order {
   paymentMethod: 'cash' | 'bank_transfer' | 'cod' | 'deposit_cash' | 'deposit_bank';
   paymentStatus: 'unpaid' | 'paid' | 'partial' | 'refunded' | 'failed';
   depositAmount?: number;
+  collectedAmount?: number;
   cashReceived?: number;
   changeAmount?: number;
   paidAmount?: number;

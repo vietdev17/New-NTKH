@@ -36,10 +36,12 @@ interface ReceiptOrder {
 interface ReceiptProps {
   order: ReceiptOrder;
   cashierName?: string;
+  /** thermal = máy in nhiệt 80mm (mặc định), a4 = khổ A4 / lưu PDF */
+  paper?: 'thermal' | 'a4';
 }
 
 const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(
-  ({ order, cashierName }, ref) => {
+  ({ order, cashierName, paper = 'thermal' }, ref) => {
     const fmt = (n: number) =>
       new Intl.NumberFormat('vi-VN', {
         style: 'currency',
@@ -65,12 +67,14 @@ const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(
 
     const pmLabel =
       isDepositOrder
-        ? 'Dat coc'
+        ? 'Đặt cọc'
         : order.paymentMethod === 'bank_transfer'
-        ? 'Chuyen khoan'
+        ? 'Chuyển khoản'
         : order.paymentMethod === 'cod'
         ? 'COD'
-        : 'Tien mat';
+        : 'Tiền mặt';
+
+    const isA4 = paper === 'a4';
 
     return (
       <>
@@ -85,11 +89,12 @@ const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(
                   position: absolute;
                   left: 0;
                   top: 0;
-                  width: 80mm;
+                  width: ${isA4 ? '190mm' : '80mm'};
+                  margin: ${isA4 ? '0 auto' : '0'};
                 }
                 @page {
-                  size: 80mm auto;
-                  margin: 0;
+                  size: ${isA4 ? 'A4 portrait' : '80mm auto'};
+                  margin: ${isA4 ? '10mm' : '0'};
                 }
               }
             `,
@@ -99,11 +104,11 @@ const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(
           ref={ref}
           className="pos-receipt"
           style={{
-            width: '80mm',
+            width: isA4 ? '190mm' : '80mm',
             fontFamily: "'Courier New', Courier, monospace",
-            fontSize: '12px',
+            fontSize: isA4 ? '13px' : '12px',
             lineHeight: '1.4',
-            padding: '4mm',
+            padding: isA4 ? '0' : '4mm',
             color: '#000',
             background: '#fff',
           }}
@@ -122,11 +127,11 @@ const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(
           {/* Order info */}
           <div style={{ marginBottom: '6px' }}>
             <div style={{ fontWeight: 'bold', textAlign: 'center', fontSize: '13px' }}>
-              HOA DON BAN HANG
+              HÓA ĐƠN BÁN HÀNG
             </div>
-            <div>So: {order.orderNumber}</div>
-            <div>Ngay: {fmtDate(order.createdAt)}</div>
-            {cashierName && <div>Thu ngan: {cashierName}</div>}
+            <div>Số: {order.orderNumber}</div>
+            <div>Ngày: {fmtDate(order.createdAt)}</div>
+            {cashierName && <div>Thu ngân: {cashierName}</div>}
             {order.customer && (
               <div>
                 KH: {order.customer.fullName} - {order.customer.phone}
@@ -134,7 +139,7 @@ const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(
             )}
             {order.customer?.address && (
               <div style={{ fontSize: '10px' }}>
-                DC: {order.customer.address}
+                ĐC: {order.customer.address}
               </div>
             )}
             <div>TT: {pmLabel}</div>
@@ -176,18 +181,18 @@ const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(
           {/* Totals */}
           <div style={{ marginBottom: '4px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span>Tam tinh:</span>
+              <span>Tạm tính:</span>
               <span>{fmt(order.subtotal)}</span>
             </div>
             {(order.discountAmount ?? 0) > 0 && (
               <div style={{ display: 'flex', justifyContent: 'space-between', color: '#c00' }}>
-                <span>Giam gia:</span>
+                <span>Giảm giá:</span>
                 <span>-{fmt(order.discountAmount)}</span>
               </div>
             )}
             {(order.shippingFee ?? 0) > 0 && (
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Van chuyen:</span>
+                <span>Vận chuyển:</span>
                 <span>{fmt(order.shippingFee ?? 0)}</span>
               </div>
             )}
@@ -202,7 +207,7 @@ const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(
                 marginTop: '4px',
               }}
             >
-              <span>TONG CONG:</span>
+              <span>TỔNG CỘNG:</span>
               <span>{fmt(order.total)}</span>
             </div>
           </div>
@@ -211,13 +216,13 @@ const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(
           {isDepositOrder && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Da coc:</span>
+                <span>Đã cọc:</span>
                 <span style={{ color: '#00a000' }}>
                   {fmt(order.paidAmount || order.depositAmount || 0)}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', color: '#c00' }}>
-                <span>Con lai (COD):</span>
+                <span>Còn lại (COD):</span>
                 <span>
                   {fmt(
                     Math.max(
@@ -233,25 +238,26 @@ const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(
 
           {!isDepositOrder && (
             <>
-              {(order.paidAmount ?? 0) > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>{pmLabel}:</span>
-                  <span>{fmt(order.paidAmount ?? 0)}</span>
-                </div>
-              )}
-              {(order.cashReceived ?? 0) > 0 && (
+              {order.paymentMethod === 'cash' ? (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Tien mat:</span>
-                    <span>{fmt(order.cashReceived ?? 0)}</span>
+                    <span>Tiền khách đưa:</span>
+                    <span>{fmt(order.cashReceived ?? order.paidAmount ?? 0)}</span>
                   </div>
                   {(order.changeAmount ?? 0) > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#00a000' }}>
-                      <span>Tien thoi:</span>
+                      <span>Tiền thối:</span>
                       <span>{fmt(order.changeAmount ?? 0)}</span>
                     </div>
                   )}
                 </>
+              ) : (
+                (order.paidAmount ?? 0) > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>{pmLabel}:</span>
+                    <span>{fmt(order.paidAmount ?? 0)}</span>
+                  </div>
+                )
               )}
             </>
           )}
@@ -259,8 +265,8 @@ const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(
           <div style={{ borderTop: '1px dashed #000', margin: '6px 0' }} />
 
           <div style={{ textAlign: 'center', fontSize: '11px' }}>
-            <div>Cam on quy khach!</div>
-            <div>Hen gap lai!</div>
+            <div>Cảm ơn quý khách!</div>
+            <div>Hẹn gặp lại!</div>
             <div style={{ marginTop: '4px', fontSize: '9px' }}>
               {STORE.domain}
             </div>
