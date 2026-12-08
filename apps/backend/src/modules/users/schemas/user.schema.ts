@@ -107,6 +107,11 @@ export class User extends Document {
   @Prop()
   staffCode?: string;
 
+  // Phan quyen theo module cho manager/staff.
+  // Rong = full quyen theo role (giu hanh vi cu).
+  @Prop({ type: [String], default: [] })
+  moduleAccess?: string[];
+
   // Shipper specific
   @Prop({ type: String, enum: ['motorcycle', 'car', 'van'] })
   vehicleType?: string;

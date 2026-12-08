@@ -6,10 +6,13 @@ const COLORS = ['#f59e0b', '#3b82f6', '#8b5cf6', '#f97316', '#22c55e', '#ef4444'
 const LABELS: Record<string, string> = {
   pending: 'Chờ xác nhận',
   confirmed: 'Đã xác nhận',
-  processing: 'Đang xử lý',
-  shipping: 'Đang giao',
+  preparing: 'Đang chuẩn bị',
+  waiting_pickup: 'Chờ lấy hàng',
+  in_transit: 'Đang giao',
   delivered: 'Đã giao',
   cancelled: 'Đã hủy',
+  returned: 'Đã trả hàng',
+  refunded: 'Đã hoàn tiền',
 };
 
 interface OrderStatusChartProps {

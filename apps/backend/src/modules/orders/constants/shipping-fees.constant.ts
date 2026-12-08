@@ -91,9 +91,42 @@ export const PROVINCE_REGIONS: Record<string, keyof typeof SHIPPING_FEES> = {
   'Dak Nong': 'MIEN_TRUNG',
 };
 
+/**
+ * Bo dau tieng Viet + chuan hoa ten tinh thanh.
+ * FE gui ten co dau ("Binh Phuoc" -> "Bình Phước", "TP. Ho Chi Minh")
+ * trong khi bang PROVINCE_REGIONS dung ten khong dau.
+ */
+export function normalizeProvinceName(province: string): string {
+  if (!province) return '';
+
+  const normalized = province
+    .normalize('NFD')
+    // Bo dau thanh + dau mu / gach ngang
+    .replace(/\p{M}/gu, '')
+    .replace(/\u0111/g, 'd')
+    .replace(/\u0110/g, 'D')
+    .replace(/[.,]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    // Bo tien to hanh chinh: "Tinh Binh Phuoc" -> "Binh Phuoc"
+    .replace(/^(tinh|thanh pho|tp)\s+/i, '')
+    .replace(/^(ho chi minh|hcm|sai gon)$/i, 'Ho Chi Minh')
+    .replace(/^(ha noi|hanoi)$/i, 'Ha Noi');
+
+  return normalized;
+}
+
 // Ham tinh phi van chuyen
 export function calculateShippingFee(province: string): number {
-  const region = PROVINCE_REGIONS[province];
+  const normalized = normalizeProvinceName(province);
+  const region =
+    PROVINCE_REGIONS[normalized] ||
+    PROVINCE_REGIONS[
+      Object.keys(PROVINCE_REGIONS).find(
+        (key) =>
+          normalizeProvinceName(key).toLowerCase() === normalized.toLowerCase(),
+      ) || ''
+    ];
 
   if (!region) {
     // Mac dinh mien Trung neu khong tim thay (phi cao nhat)

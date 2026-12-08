@@ -14,8 +14,8 @@ export default function ShipperProfilePage() {
   const router = useRouter();
 
   const { data: stats } = useQuery({
-    queryKey: ['shipper-stats'],
-    queryFn: () => shipperService.getMyStats(),
+    queryKey: ['shipper-stats', 'all'],
+    queryFn: () => shipperService.getMyStats('all'),
   });
   const s = stats as any;
 
@@ -56,7 +56,7 @@ export default function ShipperProfilePage() {
           className="bg-white rounded-2xl border border-gray-100 shadow-card p-4 grid grid-cols-3 divide-x"
         >
           <div className="text-center px-2">
-            <p className="text-xl font-bold text-primary-600">{s?.totalDeliveries || 0}</p>
+            <p className="text-xl font-bold text-primary-600">{s?.totalDelivered || 0}</p>
             <p className="text-xs text-gray-500">Đã giao</p>
           </div>
           <div className="text-center px-2">

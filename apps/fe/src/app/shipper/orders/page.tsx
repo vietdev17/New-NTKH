@@ -13,17 +13,17 @@ import { formatDate, formatPrice } from '@/lib/utils';
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'Tất cả' },
-  { value: 'shipping', label: 'Đang giao' },
-  { value: 'delivered', label: 'Đã giao' },
+  { value: 'active', label: 'Đang giao' },
+  { value: 'completed', label: 'Đã giao' },
 ];
 
 export default function ShipperOrdersPage() {
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState('shipping');
+  const [filter, setFilter] = useState('active');
 
   const { data, isLoading } = useQuery({
-    queryKey: ['shipper-orders', page, status],
-    queryFn: () => shipperService.getMyOrders({ page, limit: 10, status: status === 'all' ? undefined : status }),
+    queryKey: ['shipper-orders', page, filter],
+    queryFn: () => shipperService.getMyOrders({ page, limit: 10, filter: filter === 'all' ? undefined : filter }),
   });
   const orders = (data as any)?.data || [];
   const meta = (data as any)?.meta;
@@ -32,7 +32,7 @@ export default function ShipperOrdersPage() {
     <div className="pb-20 px-4 pt-4">
       <h1 className="text-xl font-bold mb-4">Đơn Hàng Của Tôi</h1>
 
-      <Select value={status} onValueChange={setStatus}>
+      <Select value={filter} onValueChange={(v) => { setFilter(v); setPage(1); }}>
         <SelectTrigger className="mb-4">
           <SelectValue />
         </SelectTrigger>
@@ -69,7 +69,12 @@ export default function ShipperOrdersPage() {
                   <div className="flex items-start gap-2">
                     <MapPin className="h-3.5 w-3.5 text-secondary-500 mt-0.5 shrink-0" />
                     <p className="text-xs text-gray-600 line-clamp-1">
-                      {order.shippingStreet || order.shippingAddress?.street}, {order.shippingDistrict || order.shippingAddress?.district}
+                      {[
+                        order.shippingStreet || order.shippingAddress?.street,
+                        order.shippingWard || order.shippingAddress?.ward,
+                        order.shippingDistrict || order.shippingAddress?.district,
+                        order.shippingProvince || order.shippingAddress?.province,
+                      ].filter(Boolean).join(', ')}
                     </p>
                   </div>
                   <div className="flex items-center justify-between mt-2">

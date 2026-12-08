@@ -71,11 +71,11 @@ export default function PosLayout({ children }: { children: React.ReactNode }) {
           {currentShift ? (
             <div className="flex items-center gap-1.5 text-success-600 bg-success-50 px-3 py-1 rounded-full text-xs font-medium">
               <div className="h-2 w-2 rounded-full bg-success-500 animate-pulse" />
-              Ca dang mo
+              Ca đang mở
             </div>
           ) : (
             <div className="flex items-center gap-1.5 text-gray-500 bg-gray-100 px-3 py-1 rounded-full text-xs font-medium">
-              Chua mo ca
+              Chưa mở ca
             </div>
           )}
           <div className="hidden sm:flex items-center gap-1.5 text-gray-500">
@@ -87,7 +87,7 @@ export default function PosLayout({ children }: { children: React.ReactNode }) {
           <button
             onClick={handleLogout}
             className="rounded-lg p-2 hover:bg-gray-100 text-gray-500 hover:text-danger-500 transition-colors"
-            title="Dang xuat"
+            title="Đăng xuất"
           >
             <LogOut className="h-4 w-4" />
           </button>

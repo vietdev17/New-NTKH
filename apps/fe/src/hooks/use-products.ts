@@ -12,6 +12,14 @@ export function useProducts(params?: ProductFilter) {
   });
 }
 
+// Admin: bao gom ca san pham draft/inactive
+export function useAdminProducts(params?: ProductFilter) {
+  return useQuery({
+    queryKey: ['admin-products', params],
+    queryFn: () => productService.getAdminProducts(params),
+  });
+}
+
 export function useProduct(slug: string) {
   return useQuery({
     queryKey: ['product', slug],

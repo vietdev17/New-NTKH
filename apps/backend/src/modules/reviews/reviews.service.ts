@@ -173,6 +173,7 @@ export class ReviewsService {
       this.reviewModel
         .find(filter)
         .populate('userId', 'fullName avatar')
+        .populate('productId', 'name slug images')
         .sort(sortObj)
         .skip(skip)
         .limit(limit)

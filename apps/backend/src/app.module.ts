@@ -21,6 +21,8 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { ReportsModule } from './modules/reports/reports.module';
 import { ShiftsModule } from './modules/shifts/shifts.module';
 import { EventsModule } from './modules/socket/events.module';
+import { SettingsModule } from './modules/settings/settings.module';
+import { AuditModule } from './modules/audit/audit.module';
 
 @Module({
   imports: [
@@ -62,6 +64,8 @@ import { EventsModule } from './modules/socket/events.module';
     ReportsModule,
     ShiftsModule,
     EventsModule,
+    SettingsModule,
+    AuditModule,
   ],
   providers: [
     {

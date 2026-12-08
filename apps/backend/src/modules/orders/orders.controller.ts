@@ -24,6 +24,8 @@ import { QueryReturnDto } from './dto/query-return.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { ModuleKey } from '../auth/decorators/module-key.decorator';
+import { ModuleAccessGuard } from '../auth/guards/module-access.guard';
 import { UserRole } from '../users/schemas/user.schema';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -31,7 +33,8 @@ import { ShipperLocation, ShipperLocationDocument } from '../shipper/schemas/shi
 
 @ApiTags('Orders & Returns')
 @Controller()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@ModuleKey('orders')
+@UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
 export class OrdersController {
   constructor(
     private readonly ordersService: OrdersService,
@@ -124,6 +127,19 @@ export class OrdersController {
     };
   }
 
+  // ===== CHI TIET DON HANG THEO MA (POS/ADMIN) =====
+  @Get('orders/code/:code')
+  @Roles(UserRole.ADMIN, UserRole.STAFF, UserRole.SHIPPER)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Tim don hang theo ma don (Admin/Staff/Shipper)' })
+  async findByCode(@Param('code') code: string) {
+    const order = await this.ordersService.findByCode(code);
+    return {
+      success: true,
+      data: order,
+    };
+  }
+
   // ===== VỊ TRÍ SHIPPER CỦA ĐƠN HÀNG (CUSTOMER) =====
   @Get('orders/:id/shipper-location')
   @Roles(UserRole.CUSTOMER, UserRole.ADMIN)
@@ -202,7 +218,7 @@ export class OrdersController {
 
   // ===== GAN SHIPPER =====
   @Post('orders/:id/assign-shipper')
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Gan shipper cho don hang (Admin)' })
   async assignShipper(

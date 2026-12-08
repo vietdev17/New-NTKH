@@ -46,7 +46,7 @@ export class ShipperService {
         isDeleted: false,
       })
       .select(
-        'orderNumber shippingStreet shippingDistrict shippingProvince total paymentMethod paymentStatus items createdAt',
+        'orderNumber shippingFullName shippingPhone shippingStreet shippingWard shippingDistrict shippingProvince shippingNote total depositAmount paymentMethod paymentStatus items createdAt',
       )
       .populate('items.productId', 'name images')
       .sort({ createdAt: 1 }) // Don cu nhat truoc
@@ -83,7 +83,7 @@ export class ShipperService {
       this.orderModel
         .find(conditions)
         .select(
-          'orderNumber shippingStreet shippingDistrict shippingProvince total paymentMethod paymentStatus status deliveredAt createdAt',
+          'orderNumber shippingFullName shippingPhone shippingStreet shippingWard shippingDistrict shippingProvince total depositAmount paymentMethod paymentStatus status deliveredAt createdAt',
         )
         .sort({ updatedAt: -1 })
         .skip(skip)
@@ -369,6 +369,9 @@ export class ShipperService {
     let startOfPeriod: Date;
 
     switch (period) {
+      case 'all':
+        startOfPeriod = new Date(0);
+        break;
       case 'week':
         startOfPeriod = new Date(now);
         startOfPeriod.setDate(now.getDate() - 7);
@@ -541,16 +544,21 @@ export class ShipperService {
         shipperId: shipperObjId,
         status: OrderStatus.DELIVERED,
         paymentMethod: PaymentMethod.COD,
-        paymentStatus: { $ne: 'settled' }, // Chua quyet toan
+        codSettled: { $ne: true }, // Chua quyet toan
       })
-      .select('orderNumber total deliveredAt')
+      .select('orderNumber total depositAmount collectedAmount deliveredAt')
       .sort({ deliveredAt: -1 })
       .lean();
 
-    const totalCodToSettle = codOrders.reduce(
-      (sum, order) => sum + (order as any).total,
-      0,
-    );
+    // So tien shipper thuc thu = collectedAmount (neu co) hoac total - dat coc
+    const totalCodToSettle = codOrders.reduce((sum, order) => {
+      const o = order as any;
+      const collected =
+        typeof o.collectedAmount === 'number'
+          ? o.collectedAmount
+          : Math.max(0, (o.total || 0) - (o.depositAmount || 0));
+      return sum + collected;
+    }, 0);
 
     return {
       totalOrders: codOrders.length,

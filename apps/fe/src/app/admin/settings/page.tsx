@@ -1,6 +1,6 @@
 'use client';
 import { motion } from 'framer-motion';
-import { Settings, Bell, Shield, Store } from 'lucide-react';
+import { Settings, Shield, Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,6 +12,7 @@ import { useAuthStore } from '@/stores/use-auth-store';
 import { changePasswordSchema, type ChangePasswordFormData } from '@/lib/validators';
 import { zodResolver } from '@hookform/resolvers/zod';
 import toast from 'react-hot-toast';
+import { StoreSettingsForm } from '@/components/admin/store-settings-form';
 
 export default function AdminSettingsPage() {
   const { user } = useAuthStore();
@@ -34,8 +35,12 @@ export default function AdminSettingsPage() {
         <h1 className="text-2xl font-bold">Cài Đặt</h1>
       </div>
 
-      <Tabs defaultValue="profile">
+      <Tabs defaultValue="store">
         <TabsList>
+          <TabsTrigger value="store" className="gap-2">
+            <Store className="h-4 w-4" />
+            Cửa hàng
+          </TabsTrigger>
           <TabsTrigger value="profile" className="gap-2">
             <Store className="h-4 w-4" />
             Tài khoản
@@ -45,6 +50,10 @@ export default function AdminSettingsPage() {
             Bảo mật
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="store">
+          <StoreSettingsForm />
+        </TabsContent>
 
         <TabsContent value="profile">
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>

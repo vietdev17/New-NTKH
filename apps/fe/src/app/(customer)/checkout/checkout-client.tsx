@@ -16,6 +16,7 @@ import { useCartStore } from '@/stores/use-cart-store';
 import { useAuthStore } from '@/stores/use-auth-store';
 import { useCreateOrder } from '@/hooks/use-orders';
 import { formatPrice } from '@/lib/utils';
+import { calculateShippingFee } from '@/lib/shipping';
 import { PAYMENT_METHOD_LABELS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
@@ -26,7 +27,7 @@ import { authService } from '@/services/auth.service';
 export default function CheckoutPage() {
   const router = useRouter();
   const { user, setUser } = useAuthStore();
-  const { items, getSubtotal, getShippingFee, getTotal, couponCode, couponDiscount } = useCartStore();
+  const { items, getSubtotal, couponCode, couponDiscount } = useCartStore();
   const [selectedAddressIndex, setSelectedAddressIndex] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'bank_transfer' | 'cod'>('cod');
   const [note, setNote] = useState('');
@@ -88,6 +89,11 @@ export default function CheckoutPage() {
 
   const addresses = profile?.addresses || user?.addresses || [];
   const selectedAddress = addresses[selectedAddressIndex];
+
+  // Phi ship tinh theo tinh thanh (dong bo voi backend), khong dung phi flat
+  // cua cart store de tranh lech tong tien khi dat hang.
+  const shippingFee = selectedAddress ? calculateShippingFee(selectedAddress.province) : 0;
+  const orderTotal = Math.max(0, getSubtotal() - couponDiscount + shippingFee);
 
   const handleSubmit = async () => {
     if (!selectedAddress) {
@@ -228,8 +234,8 @@ export default function CheckoutPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Vận chuyển</span>
-                <span className={getShippingFee() === 0 ? 'text-success-600' : ''}>
-                  {getShippingFee() === 0 ? 'Miễn phí' : formatPrice(getShippingFee())}
+                <span className={shippingFee === 0 ? 'text-success-600' : ''}>
+                  {shippingFee === 0 ? 'Miễn phí' : formatPrice(shippingFee)}
                 </span>
               </div>
               {couponDiscount > 0 && (
@@ -240,7 +246,7 @@ export default function CheckoutPage() {
               )}
               <div className="border-t pt-2 flex justify-between font-bold text-base">
                 <span>Tổng</span>
-                <span className="text-primary-600">{formatPrice(getTotal())}</span>
+                <span className="text-primary-600">{formatPrice(orderTotal)}</span>
               </div>
             </div>
             <Button

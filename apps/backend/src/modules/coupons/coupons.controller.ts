@@ -17,6 +17,8 @@ import { CouponsService } from './coupons.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { ModuleKey } from '../auth/decorators/module-key.decorator';
+import { ModuleAccessGuard } from '../auth/guards/module-access.guard';
 import { UserRole } from '../users/schemas/user.schema';
 import { CreateCouponDto } from './dto/create-coupon.dto';
 import { UpdateCouponDto } from './dto/update-coupon.dto';
@@ -25,12 +27,13 @@ import { QueryCouponDto } from './dto/query-coupon.dto';
 
 @ApiTags('Coupons')
 @Controller('coupons')
+@ModuleKey('coupons')
 export class CouponsController {
   constructor(private readonly couponsService: CouponsService) {}
 
   // ===== ADMIN: DANH SACH COUPON =====
   @Get()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Danh sach coupon (Admin)' })
@@ -74,7 +77,7 @@ export class CouponsController {
 
   // ===== ADMIN: TAO COUPON =====
   @Post()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Tao coupon moi (Admin)' })
@@ -89,7 +92,7 @@ export class CouponsController {
 
   // ===== ADMIN: CHI TIET COUPON =====
   @Get(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Chi tiet coupon + thong ke su dung (Admin)' })
@@ -103,7 +106,7 @@ export class CouponsController {
 
   // ===== ADMIN: CAP NHAT COUPON =====
   @Patch(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Cap nhat coupon (Admin)' })
@@ -118,7 +121,7 @@ export class CouponsController {
 
   // ===== ADMIN: KICH HOAT COUPON =====
   @Patch(':id/activate')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Kich hoat coupon (Admin)' })
@@ -133,7 +136,7 @@ export class CouponsController {
 
   // ===== ADMIN: VO HIEU HOA COUPON =====
   @Patch(':id/deactivate')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Vo hieu hoa coupon (Admin)' })
@@ -148,7 +151,7 @@ export class CouponsController {
 
   // ===== ADMIN: THONG KE SU DUNG COUPON =====
   @Get(':id/usage')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Thong ke su dung coupon (Admin)' })
@@ -162,7 +165,7 @@ export class CouponsController {
 
   // ===== ADMIN: XOA COUPON =====
   @Delete(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Xoa coupon (chi khi chua ai dung) (Admin)' })

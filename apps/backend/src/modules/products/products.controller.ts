@@ -8,6 +8,7 @@ import {
   Param,
   Query,
   UseGuards,
+  Request,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -28,6 +29,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { ModuleKey } from '../auth/decorators/module-key.decorator';
+import { ModuleAccessGuard } from '../auth/guards/module-access.guard';
 import { ComparisonService } from './comparison.service';
 import { CompareProductsDto } from './dto/compare-products.dto';
 
@@ -39,6 +42,7 @@ enum UserRole {
 
 @ApiTags('products')
 @Controller('products')
+@ModuleKey('products')
 export class ProductsController {
   constructor(
     private readonly productsService: ProductsService,
@@ -121,7 +125,7 @@ export class ProductsController {
    * Lay danh sach san pham sap het hang (admin)
    * PHAI dat truoc route :slug de tranh conflict
    */
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Get('low-stock')
   @ApiBearerAuth()
@@ -129,6 +133,20 @@ export class ProductsController {
   @ApiResponse({ status: 200, description: 'Danh sach san pham co ton kho thap' })
   async getLowStock() {
     return this.productsService.getLowStockProducts();
+  }
+
+  /**
+   * GET /products/admin/list
+   * Danh sach san pham cho admin (bao gom ca draft/inactive)
+   * PHAI dat truoc route :slug de tranh conflict
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF)
+  @Get('admin/list')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Danh sach tat ca san pham (admin, gom draft/inactive)' })
+  async findAllForAdmin(@Query() query: QueryProductDto) {
+    return this.productsService.findAll(query, true);
   }
 
   /**
@@ -151,7 +169,7 @@ export class ProductsController {
    * POST /products
    * Tao san pham moi (admin)
    */
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -166,7 +184,7 @@ export class ProductsController {
    * PATCH /products/:id
    * Cap nhat san pham (admin)
    */
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Patch(':id')
   @ApiBearerAuth()
@@ -180,7 +198,7 @@ export class ProductsController {
    * DELETE /products/:id
    * Xoa mem san pham (admin)
    */
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Delete(':id')
   @ApiBearerAuth()
@@ -194,7 +212,7 @@ export class ProductsController {
    * POST /products/:id/colors
    * Them mau sac moi cho san pham (admin)
    */
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Post(':id/colors')
   @ApiBearerAuth()
@@ -211,7 +229,7 @@ export class ProductsController {
    * POST /products/:id/dimensions
    * Them kich thuoc moi cho san pham (admin)
    */
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Post(':id/dimensions')
   @ApiBearerAuth()
@@ -228,7 +246,7 @@ export class ProductsController {
    * POST /products/:id/regenerate-variants
    * Tao lai tat ca variants tu colors x dimensions (admin)
    */
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Post(':id/regenerate-variants')
   @ApiBearerAuth()
@@ -242,14 +260,35 @@ export class ProductsController {
    * PATCH /products/:id/stock
    * Cap nhat ton kho cho variant (admin)
    */
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF)
   @Patch(':id/stock')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Cap nhat ton kho cho variant (admin)' })
   @ApiParam({ name: 'id', description: 'MongoDB ID cua san pham (khong su dung, dung variantSku trong body)' })
-  async updateStock(@Body() dto: StockUpdateDto) {
-    return this.productsService.updateStock(dto);
+  async updateStock(@Body() dto: StockUpdateDto, @Request() req: any) {
+    return this.productsService.updateStock(
+      dto,
+      req.user?._id || req.user?.sub,
+      req.user?.email,
+    );
+  }
+
+  /**
+   * GET /products/:id/stock-history
+   * Lich su nhap/xuat/dieu chinh ton kho
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF)
+  @Get(':id/stock-history')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Lich su dieu chinh ton kho (admin)' })
+  async getStockHistory(
+    @Param('id') id: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+  ) {
+    return this.productsService.getStockHistory(id, page, limit);
   }
 
   // ===== SO SANH SAN PHAM =====

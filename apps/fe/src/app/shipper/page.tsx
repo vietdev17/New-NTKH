@@ -79,7 +79,7 @@ export default function ShipperDashboardPage() {
           className="grid grid-cols-2 gap-3"
         >
           <StatItem icon={Package} label="Đơn hôm nay" value={d?.todayDeliveries || 0} color="bg-primary-500" />
-          <StatItem icon={CheckCircle} label="Đã giao" value={d?.completedToday || 0} color="bg-success-500" />
+          <StatItem icon={CheckCircle} label="Tỷ lệ hoàn thành" value={`${d?.completionRate || 0}%`} color="bg-success-500" />
           <StatItem icon={DollarSign} label="Thu nhập hôm nay" value={formatPrice(d?.todayEarnings || 0)} color="bg-secondary-500" />
           <StatItem icon={Truck} label="Tổng đã giao" value={d?.totalDeliveries || 0} color="bg-accent-600" />
         </motion.div>

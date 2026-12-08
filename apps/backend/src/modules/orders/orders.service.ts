@@ -17,6 +17,7 @@ import {
 import {
   Product,
   ProductDocument,
+  ProductStatus,
 } from '../products/schemas/product.schema';
 import {
   User,
@@ -76,9 +77,26 @@ export class OrdersService {
           .findById(item.productId)
           .session(session);
 
-        if (!product) {
+        if (!product || (product as any).isDeleted) {
           throw new BadRequestException(
             `San pham ${item.productId} khong ton tai`,
+          );
+        }
+
+        if (product.status === ProductStatus.DISCONTINUED) {
+          throw new BadRequestException(
+            `${product.name} da ngung kinh doanh, khong the ban`,
+          );
+        }
+
+        // San pham co bien the bat buoc phai chon bien the de tru kho va
+        // tinh dung don gia.
+        if (
+          (product.variants?.length || 0) > 0 &&
+          !item.variantSku
+        ) {
+          throw new BadRequestException(
+            `Vui long chon phan loai (mau/kich thuoc) cho ${product.name}`,
           );
         }
 
@@ -300,9 +318,26 @@ export class OrdersService {
           .findById(item.productId)
           .session(session);
 
-        if (!product) {
+        if (!product || (product as any).isDeleted) {
           throw new BadRequestException(
             `San pham ${item.productId} khong ton tai`,
+          );
+        }
+
+        if (product.status === ProductStatus.DISCONTINUED) {
+          throw new BadRequestException(
+            `${product.name} da ngung kinh doanh, khong the ban`,
+          );
+        }
+
+        // San pham co bien the bat buoc phai chon bien the de tru kho va
+        // tinh dung don gia.
+        if (
+          (product.variants?.length || 0) > 0 &&
+          !item.variantSku
+        ) {
+          throw new BadRequestException(
+            `Vui long chon phan loai (mau/kich thuoc) cho ${product.name}`,
           );
         }
 
@@ -318,6 +353,12 @@ export class OrdersService {
           if (!variant) {
             throw new BadRequestException(
               `Bien the ${item.variantSku} khong ton tai`,
+            );
+          }
+
+          if (!variant.available) {
+            throw new BadRequestException(
+              `Bien the ${item.variantSku} hien khong kha dung`,
             );
           }
 
@@ -396,7 +437,16 @@ export class OrdersService {
         discountReason = `Ma giam gia POS: ${dto.couponCode.toUpperCase()}`;
       }
 
-      const total = subtotal - discountAmount;
+      // ===== SHIPPING ADDRESS =====
+      const hasShipping =
+        dto.shippingStreet || dto.shippingWard || dto.shippingDistrict;
+      const shippingFullName = dto.shippingFullName || dto.customerName;
+      const shippingPhone = dto.shippingPhone || dto.customerPhone;
+      const shippingFee = hasShipping
+        ? calculateShippingFee(dto.shippingProvince || '')
+        : 0;
+
+      const total = subtotal - discountAmount + shippingFee;
 
       // ===== DEPOSIT LOGIC =====
       // Don dat coc khi dto.depositAmount > 0 (FE gui kem so tien dat coc)
@@ -419,12 +469,6 @@ export class OrdersService {
         }
         changeAmount = dto.cashReceived - total;
       }
-
-      // ===== SHIPPING ADDRESS =====
-      const hasShipping =
-        dto.shippingStreet || dto.shippingWard || dto.shippingDistrict;
-      const shippingFullName = dto.shippingFullName || dto.customerName;
-      const shippingPhone = dto.shippingPhone || dto.customerPhone;
 
       // ===== DETERMINE ORDER STATUS =====
       let orderStatus = OrderStatus.CONFIRMED;
@@ -472,7 +516,7 @@ export class OrdersService {
             subtotal,
             discountAmount,
             discountReason,
-            shippingFee: hasShipping ? 0 : 0,
+            shippingFee,
             total,
             status: orderStatus,
             paymentMethod: finalPaymentMethod,
@@ -618,6 +662,26 @@ export class OrdersService {
   }
 
   // ================================================================
+  // CHI TIET DON HANG THEO MA DON
+  // ================================================================
+  async findByCode(code: string): Promise<OrderDocument> {
+    const order = await this.orderModel
+      .findOne({
+        orderNumber: code.trim().toUpperCase(),
+        isDeleted: false,
+      })
+      .populate('customerId', 'fullName email phone avatar')
+      .populate('shipperId', 'fullName phone')
+      .lean();
+
+    if (!order) {
+      throw new NotFoundException(`Khong tim thay don hang voi ma "${code}"`);
+    }
+
+    return order as unknown as OrderDocument;
+  }
+
+  // ================================================================
   // DON HANG CUA TOI (CUSTOMER)
   // ================================================================
   async findMyOrders(
@@ -713,6 +777,16 @@ export class OrdersService {
       (order as any).cancelReason = dto.note || 'Khong ro ly do';
     }
 
+    // Hoan lai ton kho khi don bi huy hoac tra hang. Truoc day chi
+    // cancelOrder() cua khach hang moi hoan kho, con admin doi trang thai
+    // sang cancelled thi kho bi tru mai mai.
+    if (
+      newStatus === OrderStatus.CANCELLED ||
+      newStatus === OrderStatus.RETURNED
+    ) {
+      await this.restoreOrderStock(order);
+    }
+
     await order.save();
 
     // Emit Socket.IO event
@@ -731,6 +805,26 @@ export class OrdersService {
     );
 
     return order;
+  }
+
+  // Hoan ton kho cho cac item co bien the (variantSku).
+  private async restoreOrderStock(order: any): Promise<void> {
+    const items = (order.items || []).filter(
+      (item: any) => item.variantSku && item.productId,
+    );
+    if (items.length === 0) return;
+
+    await Promise.all(
+      items.map((item: any) =>
+        this.productModel.updateOne(
+          {
+            _id: item.productId,
+            'variants.sku': item.variantSku,
+          },
+          { $inc: { 'variants.$.stock': item.quantity } },
+        ),
+      ),
+    );
   }
 
   // Validate quy tac chuyen trang thai
@@ -760,11 +854,12 @@ export class OrdersService {
       );
     }
 
-    // PENDING -> CONFIRMED: chi admin
+    // PENDING -> CONFIRMED: chi admin / quan ly
     if (
       current === OrderStatus.PENDING &&
       next === OrderStatus.CONFIRMED &&
-      userRole !== UserRole.ADMIN
+      userRole !== UserRole.ADMIN &&
+      userRole !== UserRole.MANAGER
     ) {
       throw new ForbiddenException('Chi admin moi duoc xac nhan don hang');
     }

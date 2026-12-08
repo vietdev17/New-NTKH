@@ -28,6 +28,8 @@ export interface User {
   licensePlate?: string;
   // Staff-specific
   staffCode?: string;
+  // Danh sach module duoc phep truy cap (manager/staff). Rong = full quyen.
+  moduleAccess?: string[];
   createdAt: string;
   updatedAt: string;
 }

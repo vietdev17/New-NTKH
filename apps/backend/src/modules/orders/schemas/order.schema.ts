@@ -130,6 +130,17 @@ export class Order extends Document {
   @Prop({ default: false })
   bankTransferConfirmed: boolean;
 
+  // ===== QUYET TOAN COD VOI SHIPPER =====
+  // Danh dau admin da nhan du tien COD cua shipper cho don nay.
+  @Prop({ default: false })
+  codSettled: boolean;
+
+  @Prop({ type: Date })
+  codSettledAt?: Date;
+
+  @Prop({ type: Types.ObjectId, ref: 'User' })
+  codSettledBy?: Types.ObjectId;
+
   @Prop({ type: Types.ObjectId, ref: 'User' })
   bankTransferConfirmedBy?: Types.ObjectId;
 
@@ -232,4 +243,5 @@ OrderSchema.index({ createdAt: -1 });
 OrderSchema.index({ shipperId: 1 });
 OrderSchema.index({ isPosOrder: 1 });
 OrderSchema.index({ paymentStatus: 1 });
+OrderSchema.index({ shipperId: 1, codSettled: 1, status: 1 });
 OrderSchema.index({ isDeleted: 1 });

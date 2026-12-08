@@ -12,20 +12,24 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { useOrder, useUpdateOrderStatus } from '@/hooks/use-orders';
 import { useSocketEvent } from '@/hooks/use-socket';
 import { formatDate, formatDateTime, formatPrice } from '@/lib/utils';
-import { PAYMENT_METHOD_LABELS } from '@/lib/constants';
+import { PAYMENT_METHOD_LABELS, ORDER_STATUS_LABELS, ORDER_STATUS_TRANSITIONS } from '@/lib/constants';
 import { shipperService } from '@/services/shipper.service';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 
-const STATUS_OPTIONS = [
-  { value: 'pending', label: 'Chờ xác nhận' },
-  { value: 'confirmed', label: 'Đã xác nhận' },
-  { value: 'preparing', label: 'Đang chuẩn bị' },
-  { value: 'waiting_pickup', label: 'Chờ lấy hàng' },
-  { value: 'in_transit', label: 'Đang giao' },
-  { value: 'delivered', label: 'Đã giao' },
-  { value: 'cancelled', label: 'Hủy' },
-];
+// Chi cho phep chon cac trang thai backend chap nhan tu trang thai hien tai.
+// Cac buoc giao hang (waiting_pickup/in_transit/delivered) do shipper dam nhan,
+// nen admin khong doi truc tiep o day.
+const ADMIN_MANUAL_STATUSES = new Set(['confirmed', 'preparing', 'cancelled', 'returned']);
+
+function getAllowedNextStatuses(current: string) {
+  return (ORDER_STATUS_TRANSITIONS[current] || [])
+    .filter((value) => ADMIN_MANUAL_STATUSES.has(value))
+    .map((value) => ({
+      value,
+      label: ORDER_STATUS_LABELS[value] || value,
+    }));
+}
 
 export default function AdminOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -65,10 +69,7 @@ export default function AdminOrderDetailPage() {
   const o = order as any;
 
   const handleStatusChange = (status: string) => {
-    updateStatus.mutate({ id: o._id, status }, {
-      onSuccess: () => toast.success('Đã cập nhật trạng thái'),
-      onError: () => toast.error('Cập nhật thất bại'),
-    });
+    updateStatus.mutate({ id: o._id, status });
   };
 
   const handleAssignShipper = async () => {
@@ -98,14 +99,20 @@ export default function AdminOrderDetailPage() {
         </div>
         <div className="flex items-center gap-3">
           <StatusBadge status={o.status} type="order" />
-          <Select value={o.status} onValueChange={handleStatusChange} disabled={updateStatus.isPending}>
-            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {STATUS_OPTIONS.map((s) => (
-                <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {getAllowedNextStatuses(o.status).length > 0 ? (
+            <Select value={o.status} onValueChange={handleStatusChange} disabled={updateStatus.isPending}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Chuyển trạng thái" />
+              </SelectTrigger>
+              <SelectContent>
+                {getAllowedNextStatuses(o.status).map((s) => (
+                  <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <span className="text-xs text-gray-400">Không có thao tác</span>
+          )}
         </div>
       </div>
 
@@ -252,7 +259,7 @@ export default function AdminOrderDetailPage() {
               )}
             </div>
             {o.status === 'in_transit' && (
-              <Link href={`/admin/orders/${o._id}/tracking`} className="ml-auto">
+              <Link href={`/admin/shippers/${o.shipperId}`} className="ml-auto">
                 <Button size="sm" variant="outline">Theo dõi</Button>
               </Link>
             )}
@@ -269,7 +276,7 @@ export default function AdminOrderDetailPage() {
           {o.items?.map((item: any, i: number) => (
             <div key={item._id || i} className="flex gap-3">
               <div className="relative h-14 w-14 rounded-lg overflow-hidden bg-gray-50 shrink-0">
-                <Image src={item.productImage || '/images/placeholder.svg'} alt="" fill className="object-cover" />
+                <Image src={item.productImage || '/images/placeholder.svg'} alt="" fill className="object-cover" unoptimized />
               </div>
               <div className="flex-1">
                 <p className="text-sm font-medium line-clamp-1">{item.productName}</p>
@@ -316,7 +323,7 @@ export default function AdminOrderDetailPage() {
         <div className="bg-white rounded-xl border border-gray-100 shadow-card p-5">
           <h2 className="font-semibold mb-3">Ảnh xác nhận giao hàng</h2>
           <div className="relative h-48 w-full rounded-lg overflow-hidden">
-            <Image src={o.deliveryProofImage} alt="Proof" fill className="object-contain" />
+            <Image src={o.deliveryProofImage} alt="Proof" fill className="object-contain" unoptimized />
           </div>
         </div>
       )}

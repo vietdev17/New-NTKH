@@ -4,9 +4,8 @@ import type { ReturnRequest, QueryParams } from '@/types';
 export const returnService = {
   createReturn: async (payload: {
     orderId: string;
-    items: { productName: string; quantity: number; price: number; reason: string }[];
-    reason: string;
-    description: string;
+    items: { productId: string; variantSku?: string | null; quantity: number; reason: string; note?: string }[];
+    customerNote?: string;
     images?: string[];
   }): Promise<ReturnRequest> => {
     const { data } = await api.post('/returns', payload);
@@ -21,12 +20,16 @@ export const returnService = {
     const response = await api.get('/returns', { params });
     return { data: response.data, meta: (response as any).meta };
   },
-  getReturnById: async (id: string): Promise<ReturnRequest> => {
-    const { data } = await api.get(`/returns/${id}`);
+  approveReturn: async (id: string): Promise<ReturnRequest> => {
+    const { data } = await api.patch(`/returns/${id}/approve`);
     return data;
   },
-  processReturn: async (id: string, payload: { status: 'approved' | 'rejected'; adminNote?: string; refundAmount?: number }): Promise<ReturnRequest> => {
-    const { data } = await api.patch(`/returns/${id}/process`, payload);
+  rejectReturn: async (id: string, reason: string): Promise<ReturnRequest> => {
+    const { data } = await api.patch(`/returns/${id}/reject`, { reason });
+    return data;
+  },
+  refundReturn: async (id: string): Promise<ReturnRequest> => {
+    const { data } = await api.post(`/returns/${id}/refund`);
     return data;
   },
 };

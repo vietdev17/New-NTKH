@@ -12,9 +12,12 @@ import { useProducts } from '@/hooks/use-products';
 import { formatPrice } from '@/lib/utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useQuery } from '@tanstack/react-query';
 import { categoryService } from '@/services/category.service';
 import { orderService } from '@/services/order.service';
+import { useAuthStore } from '@/stores/use-auth-store';
+import { calculateShippingFee } from '@/lib/shipping';
 import { STORE } from '@/lib/store-info';
 import toast from 'react-hot-toast';
 
@@ -41,6 +44,10 @@ export default function POSPage() {
     addToCart, clearCart, getTotal, cart, coupon,
     selectedCustomerId, selectedCustomer,
   } = usePosStore();
+  const { user } = useAuthStore();
+
+  // Chon bien the (mau/kich thuoc) truoc khi them vao gio
+  const [variantProduct, setVariantProduct] = useState<any | null>(null);
 
   // Shipping address
   const [shipName, setShipName] = useState('');
@@ -107,16 +114,45 @@ export default function POSPage() {
   });
   const products = (data as any)?.data || [];
 
-  const handleAddToCart = (product: any) => {
+  const variantLabelOf = (product: any, variant: any) => {
+    const color = product.colors?.find((c: any) => c.id === variant.colorId)?.name;
+    const dimension = product.dimensions?.find((d: any) => d.id === variant.dimensionId)?.label;
+    return [color, dimension].filter(Boolean).join(' / ') || variant.sku;
+  };
+
+  const addProductItem = (product: any, variant?: any) => {
     addToCart({
       productId: product._id,
-      variantId: undefined,
+      // variantId duoc dung nhu SKU khi gui len backend
+      variantId: variant?.sku,
       name: product.name,
-      price: product.salePrice || product.basePrice,
+      price: variant?.price ?? product.salePrice ?? product.basePrice,
       quantity: 1,
-      image: product.images?.[0],
+      image: variant?.image || product.images?.[0],
+      variantLabel: variant ? variantLabelOf(product, variant) : undefined,
     });
     toast.success(`Đã thêm ${product.name}`, { duration: 1000 });
+  };
+
+  const handleAddToCart = (product: any) => {
+    const allVariants: any[] = product.variants || [];
+    if (allVariants.length === 0) {
+      addProductItem(product);
+      return;
+    }
+
+    const sellable = allVariants.filter(
+      (v) => v.available !== false && (v.stock ?? 0) > 0,
+    );
+    if (sellable.length === 0) {
+      toast.error(`${product.name} đã hết hàng`);
+      return;
+    }
+    if (sellable.length === 1) {
+      addProductItem(product, sellable[0]);
+      return;
+    }
+    setVariantProduct(product);
   };
 
   const cartItems = cart.map((item) => ({
@@ -150,7 +186,7 @@ export default function POSPage() {
           customerId: selectedCustomerId || undefined,
           customerName: baseCustomerName,
           customerPhone: baseCustomerPhone,
-          paymentMethod: paymentMethod.startsWith('deposit') ? 'cod' : paymentMethod,
+          paymentMethod,
           couponCode: coupon?.code,
           shippingFullName: shipName || baseCustomerName,
           shippingPhone: shipPhone || baseCustomerPhone,
@@ -203,6 +239,10 @@ export default function POSPage() {
   const customerDisplayAddr = showSavedAddresses && selectedAddrIdx >= 0
     ? customerAddresses[selectedAddrIdx]
     : null;
+
+  // Phi giao hang tinh theo tinh thanh, dong bo voi backend createPosOrder.
+  const shippingFee = isDelivery ? calculateShippingFee(shipProvince) : 0;
+  const payableTotal = getTotal() + shippingFee;
 
   return (
     <div className="flex h-full gap-0">
@@ -363,6 +403,11 @@ export default function POSPage() {
                   </div>
                 </div>
               )}
+
+              <div className="flex items-center justify-between pt-2 border-t text-xs">
+                <span className="text-gray-500">Phí giao hàng</span>
+                <span className="font-semibold text-primary-600">{formatPrice(shippingFee)}</span>
+              </div>
             </div>
           )}
         </div>
@@ -378,7 +423,7 @@ export default function POSPage() {
       <PaymentModal
         open={paymentOpen}
         onOpenChange={handlePaymentClose}
-        total={getTotal()}
+        total={payableTotal}
         onConfirm={handlePayment}
         customer={cust ? {
           fullName: cust.fullName,
@@ -389,9 +434,49 @@ export default function POSPage() {
           phone: shipPhone,
           address: [shipStreet, shipWard, shipDistrict, shipProvince].filter(Boolean).join(', '),
         } : null}
-        cashierName=""
+        cashierName={user?.fullName || ''}
         cartItems={cartItems}
       />
+
+      {/* Chon bien the */}
+      <Dialog open={!!variantProduct} onOpenChange={(open) => !open && setVariantProduct(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Chọn phân loại - {variantProduct?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-2 max-h-80 overflow-y-auto">
+            {(variantProduct?.variants || [])
+              .filter((v: any) => v.available !== false)
+              .map((v: any) => {
+                const outOfStock = (v.stock ?? 0) <= 0;
+                return (
+                  <button
+                    key={v.sku}
+                    type="button"
+                    disabled={outOfStock}
+                    onClick={() => {
+                      addProductItem(variantProduct, v);
+                      setVariantProduct(null);
+                    }}
+                    className={`text-left rounded-lg border p-3 transition-colors ${
+                      outOfStock
+                        ? 'border-gray-100 bg-gray-50 opacity-50 cursor-not-allowed'
+                        : 'border-gray-200 hover:border-primary-400 hover:bg-primary-50'
+                    }`}
+                  >
+                    <p className="text-sm font-medium">{variantLabelOf(variantProduct, v)}</p>
+                    <p className="text-sm font-bold text-primary-600 mt-1">
+                      {formatPrice(v.price)}
+                    </p>
+                    <p className="text-[11px] text-gray-400 mt-0.5">
+                      {outOfStock ? 'Hết hàng' : `Còn ${v.stock}`}
+                    </p>
+                  </button>
+                );
+              })}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

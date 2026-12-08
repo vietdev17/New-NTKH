@@ -74,7 +74,13 @@ export default function AdminDashboardPage() {
               <span>Tháng này</span>
             </div>
           </div>
-          <RevenueChart data={[]} />
+          <RevenueChart
+            data={(data?.revenue?.series || []).map((s: any) => ({
+              date: (s.period || '').slice(5),
+              revenue: s.revenue || 0,
+              orders: s.orders || 0,
+            }))}
+          />
         </motion.div>
 
         <motion.div
@@ -100,7 +106,26 @@ export default function AdminDashboardPage() {
             <Clock className="h-5 w-5 text-primary-500" />
             <h2 className="font-semibold">Đơn hàng gần đây</h2>
           </div>
-          <p className="text-gray-400 text-sm text-center py-4">Chưa có dữ liệu</p>
+          {(data?.recentOrders || []).length === 0 ? (
+            <p className="text-gray-400 text-sm text-center py-4">Chưa có dữ liệu</p>
+          ) : (
+            <div className="space-y-3">
+              {(data?.recentOrders || []).map((o: any) => (
+                <div key={o._id} className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium font-mono">#{o.orderNumber}</p>
+                    <p className="text-xs text-gray-400 line-clamp-1">
+                      {o.customerName || 'Khách lẻ'} · {formatDate(o.createdAt)}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-semibold text-primary-600">{formatPrice(o.total || 0)}</p>
+                    <StatusBadge status={o.status} type="order" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </motion.div>
 
         <motion.div
@@ -110,7 +135,26 @@ export default function AdminDashboardPage() {
           className="bg-white rounded-xl border border-gray-100 shadow-card p-5"
         >
           <h2 className="font-semibold mb-4">Sản phẩm bán chạy</h2>
-          <p className="text-gray-400 text-sm text-center py-4">Chưa có dữ liệu</p>
+          {(data?.topProducts || []).length === 0 ? (
+            <p className="text-gray-400 text-sm text-center py-4">Chưa có dữ liệu</p>
+          ) : (
+            <div className="space-y-3">
+              {(data?.topProducts || []).map((p: any, i: number) => (
+                <div key={p._id || i} className="flex items-center gap-3">
+                  <span className="h-6 w-6 rounded-full bg-primary-50 text-primary-600 text-xs font-bold flex items-center justify-center shrink-0">
+                    {i + 1}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium line-clamp-1">{p.productName}</p>
+                    <p className="text-xs text-gray-400">Đã bán {p.totalQuantity}</p>
+                  </div>
+                  <span className="text-sm font-semibold text-primary-600">
+                    {formatPrice(p.totalRevenue || 0)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </motion.div>
       </div>
     </div>

@@ -26,11 +26,14 @@ import { LoyaltyPointsDto } from './dto/loyalty-points.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { ModuleKey } from '../auth/decorators/module-key.decorator';
+import { ModuleAccessGuard } from '../auth/guards/module-access.guard';
 import { UserRole } from '../users/schemas/user.schema';
 
 @ApiTags('Customers')
 @Controller('customers')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@ModuleKey('customers')
+@UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
 @ApiBearerAuth('access-token')
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}

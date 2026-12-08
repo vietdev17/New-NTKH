@@ -13,12 +13,12 @@ export const shipperService = {
   updateLocation: async (lat: number, lng: number): Promise<void> => {
     await api.post('/shipper/location', { lat, lng });
   },
-  getEarnings: async (period?: 'day' | 'week' | 'month'): Promise<any> => {
-    const { data } = await api.get('/shipper/earnings', { params: { period } });
+  getEarnings: async (groupBy?: 'day' | 'week' | 'month'): Promise<any> => {
+    const { data } = await api.get('/shipper/earnings', { params: { groupBy } });
     return data;
   },
   getDeliveryHistory: async (params?: QueryParams): Promise<{ data: Order[]; meta: any }> => {
-    const response = await api.get('/shipper/orders/my-orders', { params: { ...params, status: 'delivered' } });
+    const response = await api.get('/shipper/orders/my-orders', { params: { ...params, filter: 'completed' } });
     return { data: response.data, meta: (response as any).meta };
   },
   updateAvailability: async (isAvailable: boolean): Promise<void> => {
@@ -38,8 +38,8 @@ export const shipperService = {
     const { data } = await api.get('/shipper/earnings');
     return data;
   },
-  getMyStats: async (): Promise<any> => {
-    const { data } = await api.get('/shipper/stats');
+  getMyStats: async (period?: 'day' | 'week' | 'month' | 'all'): Promise<any> => {
+    const { data } = await api.get('/shipper/stats', { params: { period } });
     return data;
   },
   markDelivered: async (orderId: string): Promise<void> => {
@@ -83,11 +83,24 @@ export const shipperService = {
     await api.post(`/admin/shippers/${shipperId}/assign-order/${orderId}`);
   },
   getShipperOrders: async (shipperId: string, params?: QueryParams): Promise<{ data: Order[]; meta: any }> => {
-    const response = await api.get(`/shipper/orders/my-orders`, { params });
+    const response = await api.get(`/admin/shippers/${shipperId}/orders`, { params });
     return { data: response.data, meta: (response as any).meta };
   },
   getShipperStats: async (shipperId: string, period?: string): Promise<any> => {
     const { data } = await api.get(`/shipper/stats`, { params: { period } });
+    return data;
+  },
+  // Admin - doi soat COD
+  getCodSummary: async (): Promise<any[]> => {
+    const { data } = await api.get('/admin/shippers/cod-summary');
+    return Array.isArray(data) ? data : (data as any)?.data ?? [];
+  },
+  getShipperCodOrders: async (shipperId: string): Promise<any[]> => {
+    const { data } = await api.get(`/admin/shippers/${shipperId}/cod-orders`);
+    return Array.isArray(data) ? data : (data as any)?.data ?? [];
+  },
+  settleCod: async (shipperId: string, orderIds?: string[]): Promise<any> => {
+    const { data } = await api.post(`/admin/shippers/${shipperId}/settle-cod`, { orderIds });
     return data;
   },
 };

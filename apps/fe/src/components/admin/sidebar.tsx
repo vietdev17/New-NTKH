@@ -5,11 +5,20 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, X } from 'lucide-react';
 import { useSidebarStore } from '@/stores/use-sidebar-store';
 import { ADMIN_NAV_ITEMS } from '@/lib/constants';
+import { useAuthStore } from '@/stores/use-auth-store';
 import { cn } from '@/lib/utils';
 
 export function AdminSidebar() {
   const pathname = usePathname();
   const { isExpanded, isMobileOpen, toggle, setMobileOpen } = useSidebarStore();
+  const { user } = useAuthStore();
+
+  // Manager/staff co the bi gioi han module. Rong = full quyen.
+  const allowedModules = (user as any)?.moduleAccess as string[] | undefined;
+  const restricted = user?.role !== 'admin' && Array.isArray(allowedModules) && allowedModules.length > 0;
+  const navItems = restricted
+    ? ADMIN_NAV_ITEMS.filter((item) => !item.module || allowedModules!.includes(item.module))
+    : ADMIN_NAV_ITEMS;
 
   const navContent = (
     <div className="flex flex-col h-full">
@@ -37,7 +46,7 @@ export function AdminSidebar() {
       </div>
 
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-        {ADMIN_NAV_ITEMS.map((item) => {
+        {navItems.map((item) => {
           const Icon = item.icon;
           const isActive =
             pathname === item.href ||

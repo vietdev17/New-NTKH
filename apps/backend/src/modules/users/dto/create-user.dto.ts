@@ -105,6 +105,17 @@ export class CreateUserDto {
   @IsString()
   staffCode?: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Danh sach module duoc phep truy cap (manager/staff). Rong = full quyen.',
+    example: ['orders', 'products'],
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  moduleAccess?: string[];
+
   @ApiPropertyOptional({ description: 'Loai phuong tien (chi cho shipper)', example: 'Xe may' })
   @IsOptional()
   @IsString()

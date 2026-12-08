@@ -83,7 +83,7 @@ export function ImageUpload({ value = [], onChange, maxFiles = 5, className }: I
         <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
           {value.map((url, i) => (
             <div key={i} className="relative group aspect-square rounded-lg overflow-hidden bg-gray-50 border border-gray-100">
-              <Image src={url} alt="" fill className="object-cover" />
+              <Image src={url} alt="" fill className="object-cover" unoptimized />
               <button
                 type="button"
                 onClick={() => removeImage(i)}

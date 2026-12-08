@@ -248,7 +248,7 @@ export default function ProductReviewsTab({ productId, productName }: ProductRev
                       <div className="flex gap-2 mt-2">
                         {review.images.map((img: string, i: number) => (
                           <div key={i} className="relative h-16 w-16 rounded-lg overflow-hidden bg-gray-50">
-                            <Image src={img} alt="" fill className="object-cover" />
+                            <Image src={img} alt="" fill className="object-cover" unoptimized />
                           </div>
                         ))}
                       </div>

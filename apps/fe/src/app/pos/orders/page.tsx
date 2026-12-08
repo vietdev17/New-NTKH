@@ -33,7 +33,11 @@ export default function POSOrdersPage() {
     {
       accessorKey: 'paymentMethod',
       header: 'Thanh toán',
-      cell: ({ row }) => <span>{row.original.paymentMethod === 'cash' ? 'Tiền mặt' : 'Chuyển khoản'}</span>,
+      cell: ({ row }) => <span>{
+        row.original.paymentMethod === 'cash' ? 'Tiền mặt'
+          : row.original.paymentMethod === 'cod' ? 'COD'
+          : 'Chuyển khoản'
+      }</span>,
     },
     {
       accessorKey: 'status',

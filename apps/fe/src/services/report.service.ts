@@ -26,4 +26,19 @@ export const reportService = {
     const { data } = await api.get('/reports/pos/today');
     return data;
   },
+  getTopProducts: async (params?: { startDate?: string; endDate?: string; limit?: number }): Promise<any> => {
+    const { data } = await api.get('/reports/top-products', { params });
+    return data;
+  },
+  // Tai bao cao Excel (.xlsx) tu backend
+  exportExcel: async (
+    type: 'revenue' | 'inventory' | 'customers' | 'shipper-performance' | 'coupons',
+    params: { startDate: string; endDate: string; groupBy?: 'day' | 'week' | 'month' },
+  ): Promise<Blob> => {
+    const response = await api.get(`/reports/export/${type}`, {
+      params,
+      responseType: 'blob',
+    });
+    return response.data as Blob;
+  },
 };

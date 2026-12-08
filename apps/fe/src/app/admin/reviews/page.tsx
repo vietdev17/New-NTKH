@@ -79,7 +79,7 @@ export default function AdminReviewsPage() {
         return (
           <div className="flex items-center gap-2">
             <div className="relative h-8 w-8 rounded overflow-hidden bg-gray-50 shrink-0">
-              <Image src={p?.images?.[0] || '/images/placeholder.svg'} alt="" fill className="object-cover" />
+              <Image src={p?.images?.[0] || '/images/placeholder.svg'} alt="" fill className="object-cover" unoptimized />
             </div>
             <p className="text-sm font-medium line-clamp-1 max-w-[120px]">{p?.name || '—'}</p>
           </div>

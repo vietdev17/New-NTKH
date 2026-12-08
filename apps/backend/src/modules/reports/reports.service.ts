@@ -101,11 +101,76 @@ export class ReportsService {
       role: 'customer',
     });
 
+    // Bieu do doanh thu 30 ngay + don gan day + san pham ban chay
+    const thirtyDaysAgo = new Date(todayStart);
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
+
+    const [revenueSeries, recentOrders, topProducts] = await Promise.all([
+      this.orderModel.aggregate([
+        {
+          $match: {
+            createdAt: { $gte: thirtyDaysAgo, $lte: now },
+            status: {
+              $in: ['delivered', 'confirmed', 'in_transit', 'preparing'],
+            },
+            isDeleted: false,
+          },
+        },
+        {
+          $group: {
+            _id: {
+              $dateToString: { format: '%Y-%m-%d', date: '$createdAt' },
+            },
+            revenue: { $sum: '$total' },
+            orders: { $sum: 1 },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+      this.orderModel
+        .find({ isDeleted: false })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .select(
+          'orderNumber customerName customerPhone total status paymentMethod paymentStatus createdAt',
+        )
+        .lean(),
+      this.orderModel.aggregate([
+        {
+          $match: {
+            createdAt: { $gte: monthStart, $lte: now },
+            status: { $ne: 'cancelled' },
+            isDeleted: false,
+          },
+        },
+        { $unwind: '$items' },
+        {
+          $group: {
+            _id: '$items.productId',
+            productName: { $first: '$items.productName' },
+            totalQuantity: { $sum: '$items.quantity' },
+            totalRevenue: {
+              $sum: {
+                $multiply: ['$items.unitPrice', '$items.quantity'],
+              },
+            },
+          },
+        },
+        { $sort: { totalQuantity: -1 } },
+        { $limit: 5 },
+      ]),
+    ]);
+
     return {
       revenue: {
         today: revenueToday,
         week: revenueWeek,
         month: revenueMonth,
+        series: revenueSeries.map((item) => ({
+          period: item._id,
+          revenue: item.revenue,
+          orders: item.orders,
+        })),
       },
       orders: {
         byStatus: ordersByStatus.reduce(
@@ -125,6 +190,8 @@ export class ReportsService {
         total: totalProducts,
         lowStock: lowStockCount,
       },
+      recentOrders,
+      topProducts,
     };
   }
 
@@ -185,6 +252,12 @@ export class ReportsService {
       0,
     );
 
+    const newCustomers = await this.userModel.countDocuments({
+      role: 'customer',
+      createdAt: { $gte: startDate, $lte: endDate },
+      isDeleted: false,
+    });
+
     return {
       period: {
         startDate,
@@ -198,6 +271,7 @@ export class ReportsService {
           totalOrders > 0
             ? Math.round(totalRevenue / totalOrders)
             : 0,
+        newCustomers,
       },
       data: revenue.map((item) => ({
         period: item._id,

@@ -24,6 +24,8 @@ import { ReorderDto } from './dto/reorder.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { ModuleKey } from '../auth/decorators/module-key.decorator';
+import { ModuleAccessGuard } from '../auth/guards/module-access.guard';
 import { Public } from '../auth/decorators/public.decorator';
 
 enum UserRole {
@@ -33,6 +35,7 @@ enum UserRole {
 
 @ApiTags('categories')
 @Controller('categories')
+@ModuleKey('categories')
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
@@ -82,7 +85,7 @@ export class CategoriesController {
    * Sap xep lai thu tu cac danh muc (admin)
    * PHAI dat truoc route :slug de tranh conflict voi GET /:slug
    */
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Post('reorder')
   @ApiBearerAuth()
@@ -111,7 +114,7 @@ export class CategoriesController {
    * POST /categories
    * Tao danh muc moi (admin)
    */
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -126,7 +129,7 @@ export class CategoriesController {
    * PATCH /categories/:id
    * Cap nhat danh muc (admin)
    */
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Patch(':id')
   @ApiBearerAuth()
@@ -143,7 +146,7 @@ export class CategoriesController {
    * DELETE /categories/:id
    * Xoa danh muc (admin) - kiem tra khong co san pham/danh muc con
    */
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN)
   @Delete(':id')
   @ApiBearerAuth()

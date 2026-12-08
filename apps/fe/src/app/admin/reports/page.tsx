@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
-import { Calendar } from 'lucide-react';
+import { Calendar, Download, FileSpreadsheet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,21 +12,74 @@ import { useQuery } from '@tanstack/react-query';
 import { reportService } from '@/services/report.service';
 import { formatPrice } from '@/lib/utils';
 import { DollarSign, ShoppingCart, Users, Package } from 'lucide-react';
+import { downloadCsv, downloadBlob } from '@/lib/export-csv';
+import toast from 'react-hot-toast';
 
 export default function AdminReportsPage() {
   const today = new Date();
   const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
   const [startDate, setStartDate] = useState(firstOfMonth.toISOString().split('T')[0]);
   const [endDate, setEndDate] = useState(today.toISOString().split('T')[0]);
+  const [exporting, setExporting] = useState(false);
 
   const { data: report, isLoading, refetch } = useQuery({
     queryKey: ['admin-report', startDate, endDate],
     queryFn: () => reportService.getRevenueReport({ startDate, endDate }),
   });
 
+  const { data: topProductsData } = useQuery({
+    queryKey: ['admin-top-products', startDate, endDate],
+    queryFn: () => reportService.getTopProducts({ startDate, endDate, limit: 10 }),
+  });
+
   const response = report as any;
   const summary = response?.summary;
   const chartData = response?.data || [];
+  const topProducts = (topProductsData as any)?.topByQuantity || [];
+
+  // Xuat Excel (.xlsx) tu backend
+  const exportExcel = async () => {
+    try {
+      setExporting(true);
+      const blob = await reportService.exportExcel('revenue', { startDate, endDate });
+      downloadBlob(`bao-cao-doanh-thu_${startDate}_${endDate}.xlsx`, blob);
+      toast.success('Đã xuất báo cáo Excel');
+    } catch {
+      toast.error('Xuất Excel thất bại');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  // Xuat CSV doanh thu theo ngay
+  const exportRevenueCsv = () => {
+    downloadCsv(
+      `doanh-thu_${startDate}_${endDate}.csv`,
+      ['Thời gian', 'Doanh thu (VND)', 'Số đơn hàng', 'Giá trị TB (VND)'],
+      (chartData || []).map((row: any) => [
+        row.period,
+        row.revenue || 0,
+        row.orderCount || 0,
+        row.avgOrderValue || 0,
+      ]),
+    );
+    toast.success('Đã xuất CSV doanh thu');
+  };
+
+  // Xuat CSV san pham ban chay
+  const exportProductsCsv = () => {
+    downloadCsv(
+      `san-pham-ban-chay_${startDate}_${endDate}.csv`,
+      ['Sản phẩm', 'Đã bán', 'Số đơn', 'Doanh thu (VND)'],
+      (topProducts || []).map((p: any) => [
+        p.productName,
+        p.totalQuantity || 0,
+        p.orderCount || 0,
+        p.totalRevenue || 0,
+      ]),
+    );
+    toast.success('Đã xuất CSV sản phẩm');
+  };
 
   return (
     <div className="space-y-5">
@@ -46,6 +99,20 @@ export default function AdminReportsPage() {
           <Calendar className="h-4 w-4" />
           Xem báo cáo
         </Button>
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
+          <Button variant="outline" onClick={exportExcel} disabled={exporting} className="gap-2">
+            <FileSpreadsheet className="h-4 w-4" />
+            {exporting ? 'Đang xuất...' : 'Xuất Excel'}
+          </Button>
+          <Button variant="outline" onClick={exportRevenueCsv} className="gap-2">
+            <Download className="h-4 w-4" />
+            CSV doanh thu
+          </Button>
+          <Button variant="outline" onClick={exportProductsCsv} className="gap-2">
+            <Download className="h-4 w-4" />
+            CSV sản phẩm
+          </Button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -80,7 +147,7 @@ export default function AdminReportsPage() {
             </ResponsiveContainer>
           </motion.div>
 
-          {/* Top products - API không có dữ liệu này */}
+          {/* Top products */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -88,7 +155,28 @@ export default function AdminReportsPage() {
             className="bg-white rounded-xl border border-gray-100 shadow-card p-5"
           >
             <h2 className="font-semibold mb-4">Sản phẩm bán chạy nhất</h2>
-            <p className="text-gray-400 text-center py-4">Chưa có dữ liệu</p>
+            {topProducts.length === 0 ? (
+              <p className="text-gray-400 text-center py-4">Chưa có dữ liệu</p>
+            ) : (
+              <div className="space-y-3">
+                {topProducts.map((p: any, i: number) => (
+                  <div key={p._id || i} className="flex items-center gap-3">
+                    <span className="h-6 w-6 rounded-full bg-primary-50 text-primary-600 text-xs font-bold flex items-center justify-center shrink-0">
+                      {i + 1}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium line-clamp-1">{p.productName}</p>
+                      <p className="text-xs text-gray-400">
+                        Đã bán {p.totalQuantity} · {p.orderCount} đơn
+                      </p>
+                    </div>
+                    <span className="text-sm font-semibold text-primary-600">
+                      {formatPrice(p.totalRevenue || 0)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </motion.div>
         </>
       )}

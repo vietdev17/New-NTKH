@@ -24,6 +24,8 @@ export interface TokenPayload {
   _id?: string; // alias for sub, used in req.user._id
   email: string;
   role: string;
+  // Danh sach module duoc phep truy cap (manager/staff). Rong = full quyen.
+  moduleAccess?: string[];
 }
 
 export interface AuthTokens {
@@ -38,6 +40,7 @@ export interface AuthResponse {
     email: string;
     role: string;
     avatar: string | null;
+    moduleAccess?: string[];
   };
   tokens: AuthTokens;
 }
@@ -120,6 +123,7 @@ export class AuthService {
         email: user.email,
         role: user.role,
         avatar: user.avatar || null,
+        moduleAccess: (user as any).moduleAccess || [],
       },
       tokens,
     };
@@ -197,6 +201,7 @@ export class AuthService {
         email: user.email,
         role: user.role,
         avatar: user.avatar || null,
+        moduleAccess: (user as any).moduleAccess || [],
       },
       tokens,
     };
@@ -291,6 +296,7 @@ export class AuthService {
       licensePlate: user.licensePlate,
       // Truong danh cho nhan vien
       staffCode: user.staffCode,
+      moduleAccess: (user as any).moduleAccess || [],
     };
   }
 
@@ -549,6 +555,7 @@ export class AuthService {
         email: user.email,
         role: user.role,
         avatar: user.avatar || null,
+        moduleAccess: (user as any).moduleAccess || [],
       },
       tokens,
     };

@@ -37,6 +37,7 @@ export function FeaturedCategories({ categories }: FeaturedCategoriesProps) {
                             width={64}
                             height={64}
                             className="object-cover"
+                            unoptimized
                           />
                         ) : (
                           <span className="text-2xl">🪑</span>

@@ -1,15 +1,29 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, MapPin, Clock, CheckCircle, Truck, Package, Warehouse, Phone, Navigation } from 'lucide-react';
+import { ArrowLeft, MapPin, Clock, CheckCircle, Truck, Package, Warehouse, Phone, Navigation, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { useOrder, useCancelOrder } from '@/hooks/use-orders';
+import { useCreateReturn } from '@/hooks/use-returns';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
 import { formatDate, formatPrice } from '@/lib/utils';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { PAYMENT_METHOD_LABELS } from '@/lib/constants';
+import toast from 'react-hot-toast';
+
+const RETURN_REASONS = [
+  { value: 'defective', label: 'Sản phẩm bị lỗi' },
+  { value: 'damaged', label: 'Sản phẩm bị hư hỏng' },
+  { value: 'wrong_item', label: 'Giao sai sản phẩm' },
+  { value: 'not_as_described', label: 'Không đúng mô tả' },
+  { value: 'changed_mind', label: 'Đổi ý' },
+  { value: 'other', label: 'Lý do khác' },
+];
 
 const STATUS_STEPS = [
   { key: 'pending', label: 'Chờ xác nhận', icon: Clock },
@@ -23,7 +37,49 @@ const STATUS_STEPS = [
 export default function OrderDetailPage({ params }: { params: { id: string } }) {
   const { data: order, isLoading } = useOrder(params.id);
   const cancelOrder = useCancelOrder();
+  const createReturn = useCreateReturn();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [selectedItems, setSelectedItems] = useState<Record<number, boolean>>({});
+  const [returnReason, setReturnReason] = useState('defective');
+  const [returnNote, setReturnNote] = useState('');
+
+  const items = (order as any)?.items || [];
+  const selectedCount = useMemo(
+    () => Object.values(selectedItems).filter(Boolean).length,
+    [selectedItems],
+  );
+
+  const canReturn = (order as any)?.status === 'delivered';
+
+  const submitReturn = () => {
+    const itemsToReturn = items
+      .map((item: any, index: number) => ({ item, index }))
+      .filter(({ index }: any) => selectedItems[index])
+      .map(({ item }: any) => ({
+        productId: typeof item.productId === 'string' ? item.productId : item.productId?._id,
+        variantSku: item.variantSku || undefined,
+        quantity: item.quantity,
+        reason: returnReason,
+        note: returnNote.trim() || undefined,
+      }));
+
+    if (itemsToReturn.length === 0) {
+      toast.error('Vui lòng chọn ít nhất 1 sản phẩm');
+      return;
+    }
+
+    createReturn.mutate(
+      { orderId: (order as any)._id, items: itemsToReturn, customerNote: returnNote.trim() || undefined },
+      {
+        onSuccess: () => {
+          setReturnOpen(false);
+          setSelectedItems({});
+          setReturnNote('');
+        },
+      },
+    );
+  };
 
   if (isLoading) return <LoadingSpinner className="min-h-[50vh]" />;
   if (!order) return null;
@@ -230,6 +286,17 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
             Hủy Đơn Hàng
           </Button>
         )}
+
+        {/* Return request */}
+        {canReturn && (
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={() => setReturnOpen(true)}
+          >
+            <RotateCcw className="h-4 w-4" /> Yêu cầu đổi trả
+          </Button>
+        )}
       </div>
 
       <ConfirmDialog
@@ -244,6 +311,64 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
         }}
         isLoading={cancelOrder.isPending}
       />
+
+      {/* Yêu cầu đổi trả */}
+      <Dialog open={returnOpen} onOpenChange={setReturnOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Yêu cầu đổi trả</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Sản phẩm cần trả</Label>
+              {items.map((item: any, index: number) => (
+                <label key={item._id || index} className="flex items-center gap-2 rounded-lg border p-2.5 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="rounded"
+                    checked={!!selectedItems[index]}
+                    onChange={(e) => setSelectedItems((prev) => ({ ...prev, [index]: e.target.checked }))}
+                  />
+                  <span className="flex-1 line-clamp-1">{item.productName || item.product?.name} x{item.quantity}</span>
+                  <span className="text-gray-400">{formatPrice(item.unitPrice * item.quantity)}</span>
+                </label>
+              ))}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Lý do *</Label>
+              <Select value={returnReason} onValueChange={setReturnReason}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {RETURN_REASONS.map((r) => (
+                    <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Ghi chú</Label>
+              <textarea
+                value={returnNote}
+                onChange={(e) => setReturnNote(e.target.value)}
+                placeholder="Mô tả thêm về tình trạng sản phẩm..."
+                className="w-full min-h-[70px] rounded-lg border border-gray-200 p-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200"
+              />
+            </div>
+
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" onClick={() => setReturnOpen(false)}>Hủy</Button>
+              <Button
+                onClick={submitReturn}
+                disabled={createReturn.isPending || selectedCount === 0}
+              >
+                {createReturn.isPending ? 'Đang gửi...' : 'Gửi yêu cầu'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -32,7 +32,7 @@ export const orderService = {
     return data;
   },
   assignShipper: async (orderId: string, shipperId: string): Promise<Order> => {
-    const { data } = await api.patch(`/orders/${orderId}/assign-shipper`, { shipperId });
+    const { data } = await api.post(`/orders/${orderId}/assign-shipper`, { shipperId });
     return data;
   },
   getOrders: async (params?: QueryParams): Promise<{ data: Order[]; meta: any }> => {

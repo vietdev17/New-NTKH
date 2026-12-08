@@ -30,7 +30,7 @@ export interface ReturnItem {
 
 const ReturnItemSchema = {
   productId: { type: Types.ObjectId, ref: 'Product', required: true },
-  variantSku: { type: String, required: true },
+  variantSku: { type: String, default: null },
   quantity: { type: Number, required: true, min: 1 },
   reason: {
     type: String,

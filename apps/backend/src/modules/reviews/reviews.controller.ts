@@ -28,11 +28,14 @@ import { VoteHelpfulDto } from './dto/vote-helpful.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { ModuleKey } from '../auth/decorators/module-key.decorator';
+import { ModuleAccessGuard } from '../auth/guards/module-access.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { UserRole } from '../users/schemas/user.schema';
 
 @ApiTags('Reviews')
 @Controller('reviews')
+@ModuleKey('reviews')
 export class ReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
 
@@ -68,7 +71,7 @@ export class ReviewsController {
   // ============================================================
 
   // GET /reviews — admin list all reviews with status filter
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF)
   @Get()
   @ApiBearerAuth('access-token')
@@ -79,7 +82,7 @@ export class ReviewsController {
   }
 
   // GET /reviews/pending
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF)
   @Get('pending')
   @ApiBearerAuth('access-token')
@@ -169,7 +172,7 @@ export class ReviewsController {
   }
 
   // PATCH /reviews/:id/moderate
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF)
   @Patch(':id/moderate')
   @ApiBearerAuth('access-token')

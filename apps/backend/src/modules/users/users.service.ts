@@ -1,6 +1,7 @@
 import { Injectable, Logger, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, FilterQuery, Types } from 'mongoose';
+import * as bcrypt from 'bcryptjs';
 import { User, UserDocument, UserRole, ShipperStatus } from './schemas/user.schema';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -157,8 +158,18 @@ export class UsersService {
       }
     }
 
+    // Hash mat khau neu admin tao tai khoan kem mat khau. Truoc day password
+    // duoc luu nguyen van nen tai khoan tao tu trang Admin khong the dang nhap.
+    const payload: Record<string, any> = { ...dto };
+    if (payload.password) {
+      const salt = await bcrypt.genSalt(12);
+      payload.password = await bcrypt.hash(payload.password, salt);
+    } else {
+      delete payload.password;
+    }
+
     const user = new this.userModel({
-      ...dto,
+      ...payload,
       email: (dto.email as string).toLowerCase(),
       role: (dto as any).role || UserRole.CUSTOMER,
       isActive: (dto as any).isActive ?? true,
@@ -186,8 +197,17 @@ export class UsersService {
       }
     }
 
+    // Khong cho phep ghi de mat khau dang nguyen van qua endpoint cap nhat
+    const payload: Record<string, any> = { ...dto };
+    if (payload.password) {
+      const salt = await bcrypt.genSalt(12);
+      payload.password = await bcrypt.hash(payload.password, salt);
+    } else {
+      delete payload.password;
+    }
+
     const updatedUser = await this.userModel
-      .findByIdAndUpdate(id, { $set: dto }, { new: true, runValidators: true })
+      .findByIdAndUpdate(id, { $set: payload }, { new: true, runValidators: true })
       .select('-password -refreshToken -resetPasswordToken -resetPasswordExpires')
       .lean()
       .exec();
@@ -251,13 +271,43 @@ export class UsersService {
     return this.findById(id);
   }
 
-  async getStaff(): Promise<UserDocument[]> {
-    return this.userModel
-      .find({ role: { $in: [UserRole.STAFF, UserRole.MANAGER] }, isDeleted: false })
-      .select('-password -refreshToken -resetPasswordToken -resetPasswordExpires')
-      .sort({ role: 1, fullName: 1 })
-      .lean()
-      .exec() as Promise<UserDocument[]>;
+  async getStaff(
+    query: QueryUserDto = {},
+  ): Promise<PaginatedResponse<UserDocument>> {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
+
+    const conditions: FilterQuery<UserDocument> = {
+      role: { $in: [UserRole.STAFF, UserRole.MANAGER] },
+      isDeleted: false,
+    };
+
+    // Tim kiem theo ten / email / so dien thoai (escape ky tu regex)
+    if (query.search) {
+      const rx = new RegExp(
+        query.search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+        'i',
+      );
+      (conditions as any).$or = [
+        { fullName: rx },
+        { email: rx },
+        { phone: rx },
+      ];
+    }
+
+    const [items, total] = await Promise.all([
+      this.userModel
+        .find(conditions)
+        .select('-password -refreshToken -resetPasswordToken -resetPasswordExpires')
+        .sort({ role: 1, fullName: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean()
+        .exec(),
+      this.userModel.countDocuments(conditions),
+    ]);
+
+    return paginate(items as UserDocument[], total, page, limit);
   }
 
   async getShippers(): Promise<UserDocument[]> {

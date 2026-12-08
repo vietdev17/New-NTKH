@@ -14,7 +14,7 @@ export default function ShipperHistoryPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ['shipper-history', page],
-    queryFn: () => shipperService.getMyOrders({ page, limit: 10, status: 'delivered' }),
+    queryFn: () => shipperService.getMyOrders({ page, limit: 10, filter: 'completed' }),
   });
   const orders = (data as any)?.data || [];
   const meta = (data as any)?.meta;
@@ -39,7 +39,7 @@ export default function ShipperHistoryPage() {
                   <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 hover:border-secondary-200 transition-colors">
                     <div className="flex items-start justify-between mb-2">
                       <div>
-                        <p className="font-semibold text-sm">#{order.orderCode}</p>
+                        <p className="font-semibold text-sm">#{order.orderNumber || order.orderCode}</p>
                         <p className="text-xs text-gray-400">{formatDate(order.createdAt)}</p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -53,7 +53,12 @@ export default function ShipperHistoryPage() {
                     <div className="flex items-center gap-2">
                       <MapPin className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                       <p className="text-xs text-gray-500 line-clamp-1">
-                        {order.shippingAddress?.district}, {order.shippingAddress?.province}
+                        {[
+                          order.shippingStreet || order.shippingAddress?.street,
+                          order.shippingWard || order.shippingAddress?.ward,
+                          order.shippingDistrict || order.shippingAddress?.district,
+                          order.shippingProvince || order.shippingAddress?.province,
+                        ].filter(Boolean).join(', ')}
                       </p>
                     </div>
                   </div>

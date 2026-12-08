@@ -11,6 +11,8 @@ import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { ModuleKey } from '../auth/decorators/module-key.decorator';
+import { ModuleAccessGuard } from '../auth/guards/module-access.guard';
 import { UserRole } from '../users/schemas/user.schema';
 import { ReportsService } from './reports.service';
 import { ReportQueryDto } from './dto/report-query.dto';
@@ -18,8 +20,9 @@ import { ReportQueryDto } from './dto/report-query.dto';
 @ApiTags('Reports')
 @ApiBearerAuth()
 @Controller('reports')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.ADMIN)
+@ModuleKey('reports')
+@UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
+@Roles(UserRole.ADMIN, UserRole.MANAGER)
 export class ReportsController {
   constructor(private reportsService: ReportsService) {}
 
@@ -100,7 +103,7 @@ export class ReportsController {
    * Báo cáo POS hôm nay: doanh thu, đơn hàng, top sản phẩm
    */
   @Get('pos/today')
-  @Roles(UserRole.ADMIN, UserRole.STAFF)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF)
   async getPosToday() {
     return this.reportsService.getPosToday();
   }

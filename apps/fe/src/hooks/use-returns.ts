@@ -19,14 +19,6 @@ export function useReturns(params?: QueryParams) {
   });
 }
 
-export function useReturn(id: string) {
-  return useQuery({
-    queryKey: ['return', id],
-    queryFn: () => returnService.getReturnById(id),
-    enabled: !!id,
-  });
-}
-
 export function useCreateReturn() {
   const qc = useQueryClient();
   return useMutation({
@@ -39,14 +31,38 @@ export function useCreateReturn() {
   });
 }
 
-export function useProcessReturn() {
+export function useApproveReturn() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) => returnService.processReturn(id, data),
+    mutationFn: (id: string) => returnService.approveReturn(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['returns'] });
-      toast.success('Đã xử lý yêu cầu đổi trả');
+      toast.success('Đã duyệt yêu cầu đổi trả');
     },
-    onError: (e: any) => toast.error(e.message || 'Xử lý thất bại'),
+    onError: (e: any) => toast.error(e.message || 'Duyệt thất bại'),
+  });
+}
+
+export function useRejectReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => returnService.rejectReturn(id, reason),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['returns'] });
+      toast.success('Đã từ chối yêu cầu đổi trả');
+    },
+    onError: (e: any) => toast.error(e.message || 'Từ chối thất bại'),
+  });
+}
+
+export function useRefundReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => returnService.refundReturn(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['returns'] });
+      toast.success('Đã hoàn tiền');
+    },
+    onError: (e: any) => toast.error(e.message || 'Hoàn tiền thất bại'),
   });
 }

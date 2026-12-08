@@ -86,6 +86,7 @@ export default function ComparePage() {
                           alt={p.name}
                           fill
                           className="object-contain"
+                          unoptimized
                         />
                       </div>
                       <Link href={`/products/${p.slug}`} className="text-sm font-medium hover:text-primary-600 line-clamp-2">

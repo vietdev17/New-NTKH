@@ -39,6 +39,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       _id: payload.sub, // alias de tuong thich voi req.user._id
       email: payload.email,
       role: user.role, // Lay role tu DB (co the da thay doi)
+      // Lay tu DB de thay doi phan quyen co hieu luc ngay (khong can login lai)
+      moduleAccess: (user as any).moduleAccess || [],
     };
   }
 }

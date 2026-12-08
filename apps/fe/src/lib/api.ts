@@ -20,14 +20,14 @@ export interface ApiError {
 }
 
 const api: AxiosInstance = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1',
+  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api/v1',
   timeout: 30000,
   headers: { 'Content-Type': 'application/json' },
 });
 
 // Upload instance with multipart
 const apiUpload: AxiosInstance = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1',
+  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api/v1',
   timeout: 120000,
   headers: { 'Content-Type': 'multipart/form-data' },
 });
@@ -96,6 +96,14 @@ api.interceptors.response.use(
         meta: { total: apiResponse.total, page: apiResponse.page, limit: apiResponse.limit, totalPages: apiResponse.totalPages },
       } as any;
     }
+    // Nested paginated format: { success, data: { data: [], meta: {} } }
+    if (Array.isArray(apiResponse?.data?.data) && apiResponse?.data?.meta) {
+      return {
+        ...response,
+        data: apiResponse.data.data,
+        meta: apiResponse.data.meta,
+      } as any;
+    }
     // Single object: { success, data: T }
     return { ...response, data: apiResponse?.data ?? apiResponse } as any;
   },
@@ -126,7 +134,7 @@ api.interceptors.response.use(
       const authStorage = localStorage.getItem('furniture-auth-storage');
       const { state } = JSON.parse(authStorage || '{}');
       const { data } = await axios.post(
-        `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1'}/auth/refresh`,
+        `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api/v1'}/auth/refresh`,
         { refreshToken: state?.refreshToken }
       );
 

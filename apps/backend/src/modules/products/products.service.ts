@@ -12,6 +12,11 @@ import { CreateProductDto, CreateColorDto, CreateDimensionDto, CreateComboItemDt
 import { UpdateProductDto } from './dto/update-product.dto';
 import { QueryProductDto } from './dto/query-product.dto';
 import { StockUpdateDto, StockOperation } from './dto/stock-update.dto';
+import {
+  InventoryLog,
+  InventoryLogDocument,
+  InventoryAction,
+} from './schemas/inventory-log.schema';
 import { StockItem } from './interfaces/stock-item.interface';
 import { generateSlug } from './helpers/slug.helper';
 import { generateSku } from './helpers/sku.helper';
@@ -36,6 +41,8 @@ export class ProductsService {
     private categoryModel: Model<CategoryDocument>,
     @InjectModel(Review.name)
     private reviewModel: Model<ReviewDocument>,
+    @InjectModel(InventoryLog.name)
+    private inventoryLogModel: Model<InventoryLogDocument>,
     @InjectConnection()
     private connection: Connection,
     private fakeReviewGeneratorService: FakeReviewGeneratorService,
@@ -137,7 +144,7 @@ export class ProductsService {
   // ============================================================
   // FIND ALL - Danh sach san pham voi pagination + filter
   // ============================================================
-  async findAll(query: QueryProductDto): Promise<{
+  async findAll(query: QueryProductDto, includeAllStatuses = false): Promise<{
     items: ProductDocument[];
     total: number;
     page: number;
@@ -165,7 +172,7 @@ export class ProductsService {
     }
     if (status) {
       filter.status = status;
-    } else {
+    } else if (!includeAllStatuses) {
       // Mac dinh chi lay san pham active cho public
       filter.status = ProductStatus.ACTIVE;
     }
@@ -537,11 +544,16 @@ export class ProductsService {
   // ============================================================
   // UPDATE STOCK - Cap nhat ton kho cho 1 variant
   // ============================================================
-  async updateStock(dto: StockUpdateDto): Promise<ProductDocument> {
+  async updateStock(
+    dto: StockUpdateDto,
+    userId?: string,
+    userName?: string,
+  ): Promise<ProductDocument> {
     const { variantSku, quantity, operation } = dto;
+    const sku = variantSku.toUpperCase();
 
     const product = await this.productModel.findOne({
-      'variants.sku': variantSku.toUpperCase(),
+      'variants.sku': sku,
       isDeleted: false,
     });
 
@@ -549,32 +561,95 @@ export class ProductsService {
       throw new NotFoundException(`Variant voi SKU "${variantSku}" khong ton tai`);
     }
 
-    const variant = product.variants.find(
-      (v) => v.sku === variantSku.toUpperCase(),
-    );
+    const variant = product.variants.find((v) => v.sku === sku);
 
     if (!variant) {
       throw new NotFoundException(`Variant voi SKU "${variantSku}" khong ton tai`);
     }
 
+    const before = variant.stock || 0;
+
     switch (operation) {
       case StockOperation.ADD:
-        variant.stock += quantity;
+        variant.stock = before + quantity;
         break;
       case StockOperation.SUBTRACT:
-        if (variant.stock < quantity) {
+        if (before < quantity) {
           throw new BadRequestException(
-            `Khong du ton kho. Hien tai: ${variant.stock}, yeu cau tru: ${quantity}`,
+            `Khong du ton kho. Hien tai: ${before}, yeu cau tru: ${quantity}`,
           );
         }
-        variant.stock -= quantity;
+        variant.stock = before - quantity;
         break;
       case StockOperation.SET:
         variant.stock = quantity;
         break;
     }
 
-    return product.save();
+    const after = variant.stock || 0;
+    await product.save();
+
+    const action =
+      operation === StockOperation.ADD
+        ? InventoryAction.IMPORT
+        : operation === StockOperation.SUBTRACT
+          ? InventoryAction.EXPORT
+          : InventoryAction.ADJUST;
+
+    await this.inventoryLogModel.create({
+      productId: product._id,
+      productName: product.name,
+      variantSku: sku,
+      action,
+      quantity: after - before,
+      before,
+      after,
+      note: dto.note || '',
+      createdBy:
+        userId && Types.ObjectId.isValid(userId)
+          ? new Types.ObjectId(userId)
+          : undefined,
+      createdByName: userName || '',
+    });
+
+    return product;
+  }
+
+  // ===== LICH SU DIEU CHINH TON KHO =====
+  async getStockHistory(
+    productId: string,
+    page = 1,
+    limit = 20,
+  ): Promise<any> {
+    if (!Types.ObjectId.isValid(productId)) {
+      throw new NotFoundException('San pham khong ton tai');
+    }
+
+    const pageNum = Math.max(1, Number(page) || 1);
+    const limitNum = Math.min(100, Math.max(1, Number(limit) || 20));
+
+    const [data, total] = await Promise.all([
+      this.inventoryLogModel
+        .find({ productId: new Types.ObjectId(productId) })
+        .sort({ createdAt: -1 })
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum)
+        .lean()
+        .exec(),
+      this.inventoryLogModel.countDocuments({
+        productId: new Types.ObjectId(productId),
+      }),
+    ]);
+
+    return {
+      data,
+      meta: {
+        page: pageNum,
+        limit: limitNum,
+        total,
+        totalPages: Math.ceil(total / limitNum),
+      },
+    };
   }
 
   // ============================================================

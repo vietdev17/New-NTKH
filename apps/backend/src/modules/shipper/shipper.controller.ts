@@ -52,10 +52,10 @@ export class ShipperController {
       success: true,
       data: {
         todayDeliveries: stats?.totalOrders || 0,
-        completedToday: stats?.totalOrders || 0,
+        completionRate: stats?.completionRate || 0,
         todayEarnings: stats?.totalEarnings || 0,
-        totalDeliveries: stats?.totalOrders || 0,
-        isAvailable: true,
+        totalDeliveries: stats?.totalDelivered || 0,
+        isAvailable: req.user?.status !== 'offline',
         pendingOrders: (pendingOrders || []).slice(0, 5),
       },
     };

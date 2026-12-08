@@ -1,4 +1,4 @@
-import { IsString, IsNumber, IsEnum, Min } from 'class-validator';
+import { IsString, IsNumber, IsEnum, Min, IsOptional, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export enum StockOperation {
@@ -20,4 +20,10 @@ export class StockUpdateDto {
   @ApiProperty({ description: 'Loai phep tinh ton kho', enum: StockOperation })
   @IsEnum(StockOperation)
   operation: StockOperation;
+
+  @ApiProperty({ description: 'Ghi chu (ly do dieu chinh)', required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
 }

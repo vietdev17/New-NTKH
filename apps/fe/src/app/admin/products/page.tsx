@@ -1,7 +1,7 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Plus, Edit, Trash2, Search } from 'lucide-react';
+import { Plus, Edit, Trash2, PackagePlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/shared/data-table';
 import { StatusBadge } from '@/components/shared/status-badge';
@@ -9,7 +9,8 @@ import { PaginationControl } from '@/components/shared/pagination-control';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { SearchInput } from '@/components/shared/search-input';
 import { PriceDisplay } from '@/components/shared/price-display';
-import { useProducts, useDeleteProduct } from '@/hooks/use-products';
+import { useAdminProducts, useDeleteProduct } from '@/hooks/use-products';
+import { StockAdjustDialog } from '@/components/admin/stock-adjust-dialog';
 import { useState } from 'react';
 import { type ColumnDef } from '@tanstack/react-table';
 import toast from 'react-hot-toast';
@@ -18,8 +19,9 @@ export default function AdminProductsPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [stockProduct, setStockProduct] = useState<any>(null);
 
-  const { data, isLoading } = useProducts({ page, limit: 15, search });
+  const { data, isLoading } = useAdminProducts({ page, limit: 15, search });
   const products = (data as any)?.data || [];
   const meta = (data as any)?.meta;
 
@@ -37,6 +39,7 @@ export default function AdminProductsPage() {
               alt={row.original.name}
               fill
               className="object-cover"
+              unoptimized
             />
           </div>
           <div className="min-w-0">
@@ -84,6 +87,15 @@ export default function AdminProductsPage() {
       header: '',
       cell: ({ row }) => (
         <div className="flex gap-1 justify-end">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8 w-8 p-0 text-info-500 hover:text-info-600"
+            title="Quản lý tồn kho"
+            onClick={() => setStockProduct(row.original)}
+          >
+            <PackagePlus className="h-3.5 w-3.5" />
+          </Button>
           <Button size="sm" variant="ghost" asChild className="h-8 w-8 p-0">
             <Link href={`/admin/products/${row.original._id}/edit`}>
               <Edit className="h-3.5 w-3.5" />
@@ -131,6 +143,12 @@ export default function AdminProductsPage() {
       {meta && meta.totalPages > 1 && (
         <PaginationControl currentPage={page} totalPages={meta.totalPages} onPageChange={setPage} />
       )}
+
+      <StockAdjustDialog
+        product={stockProduct}
+        open={!!stockProduct}
+        onOpenChange={(v) => !v && setStockProduct(null)}
+      />
 
       <ConfirmDialog
         open={!!deletingId}

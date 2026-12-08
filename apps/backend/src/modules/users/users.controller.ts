@@ -28,13 +28,16 @@ import { QueryUserDto } from './dto/query-user.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { ModuleKey } from '../auth/decorators/module-key.decorator';
+import { ModuleAccessGuard } from '../auth/guards/module-access.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserRole } from './schemas/user.schema';
 import { TokenPayload } from '../auth/auth.service';
 
 @ApiTags('Users')
 @Controller('users')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@ModuleKey('users')
+@UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard)
 @ApiBearerAuth('access-token')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
@@ -54,8 +57,8 @@ export class UsersController {
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'Danh sach staff va manager' })
   @ApiResponse({ status: 200, description: 'Danh sach staff' })
-  async getStaff() {
-    return this.usersService.getStaff();
+  async getStaff(@Query() query: QueryUserDto) {
+    return this.usersService.getStaff(query);
   }
 
   // GET /users/shippers - Must be before /:id

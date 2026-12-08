@@ -6,6 +6,10 @@ export const productService = {
     const response = await api.get('/products', { params });
     return { data: response.data, meta: (response as any).meta };
   },
+  getAdminProducts: async (params?: ProductFilter): Promise<{ data: Product[]; meta: any }> => {
+    const response = await api.get('/products/admin/list', { params });
+    return { data: response.data, meta: (response as any).meta };
+  },
   getProductBySlug: async (slug: string): Promise<Product> => {
     const { data } = await api.get(`/products/${slug}`);
     return data;
@@ -40,5 +44,25 @@ export const productService = {
   },
   delete: async (id: string): Promise<void> => {
     await api.delete(`/products/${id}`);
+  },
+  // Quan ly ton kho (admin)
+  updateStock: async (
+    id: string,
+    payload: {
+      variantSku: string;
+      quantity: number;
+      operation: 'add' | 'subtract' | 'set';
+      note?: string;
+    },
+  ): Promise<any> => {
+    const { data } = await api.patch(`/products/${id}/stock`, payload);
+    return data;
+  },
+  getStockHistory: async (
+    id: string,
+    params?: { page?: number; limit?: number },
+  ): Promise<{ data: any[]; meta: any }> => {
+    const response = await api.get(`/products/${id}/stock-history`, { params });
+    return { data: response.data, meta: (response as any).meta };
   },
 };

@@ -9,19 +9,14 @@ import { SearchInput } from '@/components/shared/search-input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useOrders, useUpdateOrderStatus } from '@/hooks/use-orders';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import toast from 'react-hot-toast';
 import { formatDate, formatPrice } from '@/lib/utils';
+import { ORDER_STATUS_OPTIONS } from '@/lib/constants';
 import { useState } from 'react';
 import { type ColumnDef } from '@tanstack/react-table';
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'Tất cả trạng thái' },
-  { value: 'pending', label: 'Chờ xác nhận' },
-  { value: 'confirmed', label: 'Đã xác nhận' },
-  { value: 'processing', label: 'Đang xử lý' },
-  { value: 'shipping', label: 'Đang giao' },
-  { value: 'delivered', label: 'Đã giao' },
-  { value: 'cancelled', label: 'Đã hủy' },
+  ...ORDER_STATUS_OPTIONS,
 ];
 
 export default function AdminOrdersPage() {
@@ -76,10 +71,7 @@ export default function AdminOrdersPage() {
       cell: ({ row }) => {
         const o = row.original;
         const handleStatus = (newStatus: string) => {
-          updateStatus.mutate({ id: o._id, status: newStatus }, {
-            onSuccess: () => toast.success('Đã cập nhật trạng thái'),
-            onError: () => toast.error('Cập nhật thất bại'),
-          });
+          updateStatus.mutate({ id: o._id, status: newStatus });
         };
         return (
           <DropdownMenu>
@@ -101,21 +93,18 @@ export default function AdminOrdersPage() {
                 </DropdownMenuItem>
               )}
               {o.status === 'confirmed' && (
-                <DropdownMenuItem onClick={() => handleStatus('processing')} className="flex items-center gap-2">
-                  <Package className="h-3.5 w-3.5 text-orange-500" /> Đang xử lý
+                <DropdownMenuItem onClick={() => handleStatus('preparing')} className="flex items-center gap-2">
+                  <Package className="h-3.5 w-3.5 text-orange-500" /> Bắt đầu chuẩn bị
                 </DropdownMenuItem>
               )}
-              {o.status === 'processing' && (
-                <DropdownMenuItem onClick={() => handleStatus('shipping')} className="flex items-center gap-2">
-                  <Truck className="h-3.5 w-3.5 text-purple-500" /> Giao hàng
+              {['confirmed', 'preparing', 'waiting_pickup'].includes(o.status) && (
+                <DropdownMenuItem asChild>
+                  <Link href={`/admin/orders/${o._id}`} className="flex items-center gap-2">
+                    <Truck className="h-3.5 w-3.5 text-purple-500" /> Gán shipper / giao hàng
+                  </Link>
                 </DropdownMenuItem>
               )}
-              {o.status === 'shipping' && (
-                <DropdownMenuItem onClick={() => handleStatus('delivered')} className="flex items-center gap-2">
-                  <CheckCircle className="h-3.5 w-3.5 text-green-500" /> Đã giao
-                </DropdownMenuItem>
-              )}
-              {['pending', 'confirmed'].includes(o.status) && (
+              {['pending', 'confirmed', 'preparing', 'waiting_pickup', 'in_transit'].includes(o.status) && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => handleStatus('cancelled')} className="flex items-center gap-2 text-red-600">

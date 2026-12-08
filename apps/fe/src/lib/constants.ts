@@ -1,24 +1,31 @@
 import {
   Home, Package, ShoppingCart, Users, BarChart3, Tags, Star,
   Truck, Settings, CreditCard, RotateCcw, Grid3X3, ClipboardList,
-  DollarSign, Clock, User, MapPin,
+  DollarSign, Clock, User, MapPin, Wallet, History,
 } from 'lucide-react';
 
 // Admin sidebar navigation
-export const ADMIN_NAV_ITEMS = [
+export const ADMIN_NAV_ITEMS: {
+  label: string;
+  href: string;
+  icon: any;
+  module?: string;
+}[] = [
   { label: 'Dashboard', href: '/admin', icon: Home },
-  { label: 'Sản phẩm', href: '/admin/products', icon: Package },
-  { label: 'Danh mục', href: '/admin/categories', icon: Grid3X3 },
-  { label: 'Đơn hàng', href: '/admin/orders', icon: ShoppingCart },
-  { label: 'Trả hàng', href: '/admin/returns', icon: RotateCcw },
-  { label: 'Khách hàng', href: '/admin/customers', icon: Users },
-  { label: 'Shipper', href: '/admin/shippers', icon: Truck },
-  { label: 'Bản đồ', href: '/admin/shippers/map', icon: MapPin },
-  { label: 'Nhân viên', href: '/admin/staff', icon: User },
-  { label: 'Mã giảm giá', href: '/admin/coupons', icon: Tags },
-  { label: 'Đánh giá', href: '/admin/reviews', icon: Star },
-  { label: 'Báo cáo', href: '/admin/reports', icon: BarChart3 },
-  { label: 'Cài đặt', href: '/admin/settings', icon: Settings },
+  { label: 'Sản phẩm', href: '/admin/products', icon: Package, module: 'products' },
+  { label: 'Danh mục', href: '/admin/categories', icon: Grid3X3, module: 'categories' },
+  { label: 'Đơn hàng', href: '/admin/orders', icon: ShoppingCart, module: 'orders' },
+  { label: 'Trả hàng', href: '/admin/returns', icon: RotateCcw, module: 'orders' },
+  { label: 'Khách hàng', href: '/admin/customers', icon: Users, module: 'customers' },
+  { label: 'Shipper', href: '/admin/shippers', icon: Truck, module: 'shippers' },
+  { label: 'Bản đồ', href: '/admin/shippers/map', icon: MapPin, module: 'shippers' },
+  { label: 'Đối soát COD', href: '/admin/settlements', icon: Wallet, module: 'shippers' },
+  { label: 'Nhân viên', href: '/admin/staff', icon: User, module: 'users' },
+  { label: 'Mã giảm giá', href: '/admin/coupons', icon: Tags, module: 'coupons' },
+  { label: 'Đánh giá', href: '/admin/reviews', icon: Star, module: 'reviews' },
+  { label: 'Báo cáo', href: '/admin/reports', icon: BarChart3, module: 'reports' },
+  { label: 'Nhật ký', href: '/admin/audit-logs', icon: History, module: 'audit' },
+  { label: 'Cài đặt', href: '/admin/settings', icon: Settings, module: 'settings' },
 ];
 
 // Customer main navigation
@@ -75,6 +82,35 @@ export const ORDER_STATUS_COLORS: Record<string, string> = {
   cancelled: 'bg-danger-100 text-danger-600',
   returned: 'bg-gray-100 text-gray-600',
   refunded: 'bg-gray-100 text-gray-600',
+  // Return request statuses
+  requested: 'bg-warning-100 text-warning-600',
+  completed: 'bg-success-100 text-success-600',
+};
+
+// Trang thai hop le theo backend OrderStatus enum (dung cho bo loc / dropdown)
+export const ORDER_STATUS_OPTIONS = [
+  { value: 'pending', label: 'Chờ xác nhận' },
+  { value: 'confirmed', label: 'Đã xác nhận' },
+  { value: 'preparing', label: 'Đang chuẩn bị' },
+  { value: 'waiting_pickup', label: 'Chờ lấy hàng' },
+  { value: 'in_transit', label: 'Đang giao' },
+  { value: 'delivered', label: 'Đã giao' },
+  { value: 'cancelled', label: 'Đã hủy' },
+  { value: 'returned', label: 'Đã trả hàng' },
+  { value: 'refunded', label: 'Đã hoàn tiền' },
+];
+
+// Cac trang thai co the chuyen tiep (khop validateStatusTransition backend)
+export const ORDER_STATUS_TRANSITIONS: Record<string, string[]> = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['preparing', 'cancelled'],
+  preparing: ['waiting_pickup', 'cancelled'],
+  waiting_pickup: ['in_transit', 'cancelled'],
+  in_transit: ['delivered', 'cancelled'],
+  delivered: ['returned'],
+  returned: [],
+  cancelled: [],
+  refunded: [],
 };
 
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {
@@ -96,13 +132,18 @@ export const REVIEW_STATUS_LABELS: Record<string, string> = {
   pending: 'Chờ duyệt',
   approved: 'Đã duyệt',
   rejected: 'Từ chối',
+  flagged: 'Bị gắn cờ',
 };
 
 export const RETURN_STATUS_LABELS: Record<string, string> = {
+  requested: 'Chờ xử lý',
   pending: 'Chờ xử lý',
   approved: 'Đã duyệt',
+  processing: 'Đang xử lý',
   rejected: 'Từ chối',
+  completed: 'Đã hoàn tiền',
   refunded: 'Đã hoàn tiền',
+  cancelled: 'Đã hủy',
 };
 
 export const SHIPPER_STATUS_LABELS: Record<string, string> = {

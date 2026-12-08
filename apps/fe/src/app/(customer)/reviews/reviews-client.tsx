@@ -97,6 +97,7 @@ export default function ReviewsPage() {
                         alt={product.name}
                         fill
                         className="object-cover"
+                        unoptimized
                       />
                     </div>
                   )}
@@ -176,7 +177,7 @@ export default function ReviewsPage() {
                           <div className="flex gap-2 mt-2">
                             {review.images.map((img: string, i: number) => (
                               <div key={i} className="relative h-14 w-14 rounded-lg overflow-hidden bg-gray-50">
-                                <Image src={img} alt="" fill className="object-cover" />
+                                <Image src={img} alt="" fill className="object-cover" unoptimized />
                               </div>
                             ))}
                           </div>
