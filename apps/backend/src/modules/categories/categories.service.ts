@@ -70,7 +70,35 @@ export class CategoriesService {
       .sort({ sortOrder: 1, name: 1 })
       .lean();
 
-    return this.buildTree(allCategories as any[], null);
+    // Dem so san pham dang ban theo tung danh muc (chi tinh 1 lan)
+    const counts = await this.productModel.aggregate<{
+      _id: Types.ObjectId;
+      count: number;
+    }>([
+      { $match: { isDeleted: { $ne: true }, status: 'active' } },
+      { $group: { _id: '$categoryId', count: { $sum: 1 } } },
+    ]);
+    const countMap = new Map<string, number>();
+    for (const row of counts) {
+      if (row._id) countMap.set(String(row._id), row.count);
+    }
+
+    const tree = this.buildTree(allCategories as any[], null);
+
+    // Cong don so san pham cua danh muc con len danh muc cha
+    const sumCounts = (nodes: CategoryTreeNode[]): number => {
+      let total = 0;
+      for (const node of nodes) {
+        const own = countMap.get(node._id) || 0;
+        const childTotal = sumCounts(node.children as CategoryTreeNode[]);
+        node.productCount = own + childTotal;
+        total += node.productCount;
+      }
+      return total;
+    };
+    sumCounts(tree);
+
+    return tree;
   }
 
   // ============================================================

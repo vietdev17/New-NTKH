@@ -32,6 +32,11 @@ export class QueryProductDto {
   @IsMongoId()
   categoryId?: string;
 
+  @ApiPropertyOptional({ description: 'Loc theo slug danh muc (vd: sofa-goc)' })
+  @IsOptional()
+  @IsString()
+  category?: string;
+
   @ApiPropertyOptional({ description: 'Trang thai san pham', enum: ProductStatus })
   @IsOptional()
   @IsEnum(ProductStatus)

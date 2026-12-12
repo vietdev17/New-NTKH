@@ -35,7 +35,7 @@ const defaultSlides: Slide[] = [
     subtitle: 'Tạo Điều Kiện Sống Thoải Mái',
     description: 'Từ sofa góc, sofa đơn đến bàn trà và kệ tivi - tất cả những gì bạn cần cho phòng khách hoàn hảo.',
     cta: 'Xem Sofa',
-    ctaHref: '/products?category=sofa',
+    ctaHref: '/products?category=sofa-ghe-sofa',
     bg: 'from-secondary-900 via-secondary-800 to-secondary-700',
   },
   {

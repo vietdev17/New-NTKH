@@ -155,6 +155,7 @@ export class ProductsService {
       page = DEFAULT_PAGE,
       limit = DEFAULT_PAGE_SIZE,
       categoryId,
+      category,
       status,
       minPrice,
       maxPrice,
@@ -169,6 +170,36 @@ export class ProductsService {
 
     if (categoryId) {
       filter.categoryId = new Types.ObjectId(categoryId);
+    } else if (category) {
+      // Cho phep loc theo slug danh muc (vd: ?category=sofa-goc).
+      // Bao gom ca cac danh muc con de trang danh muc cha hien thi du san pham.
+      const root = await this.categoryModel
+        .findOne({ slug: category })
+        .select('_id')
+        .lean();
+      if (root) {
+        const all = await this.categoryModel
+          .find({})
+          .select('_id parentId')
+          .lean();
+        const ids: Types.ObjectId[] = [root._id as any];
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (const c of all) {
+            const cid = String(c._id);
+            if (ids.some((id) => String(id) === cid)) continue;
+            if (c.parentId && ids.some((id) => String(id) === String(c.parentId))) {
+              ids.push(c._id as any);
+              changed = true;
+            }
+          }
+        }
+        filter.categoryId = { $in: ids };
+      } else {
+        // Slug khong ton tai: tra ve rong thay vi toan bo san pham
+        filter.categoryId = { $in: [] };
+      }
     }
     if (status) {
       filter.status = status;
