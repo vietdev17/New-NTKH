@@ -163,6 +163,9 @@ export class ProductsService {
       material,
       sort,
       tag,
+      search,
+      isFeatured,
+      sale,
     } = query;
 
     // Build filter
@@ -216,6 +219,23 @@ export class ProductsService {
     if (tag) {
       filter.tags = tag;
     }
+    if (search && search.trim()) {
+      // Tim kiem khong dau / co dau deu khop: escape ky tu regex
+      const safe = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or = [
+        { name: { $regex: safe, $options: 'i' } },
+        { shortDescription: { $regex: safe, $options: 'i' } },
+        { tags: { $regex: safe, $options: 'i' } },
+      ];
+    }
+    if (isFeatured) {
+      filter.isFeatured = true;
+    }
+    if (sale) {
+      // Chi lay san pham co gia khuyen mai thap hon gia goc
+      filter.salePrice = { $gt: 0 };
+      filter.$expr = { $lt: ['$salePrice', '$basePrice'] };
+    }
     if (minPrice !== undefined || maxPrice !== undefined) {
       filter.basePrice = {};
       if (minPrice !== undefined) filter.basePrice.$gte = minPrice;
@@ -226,19 +246,27 @@ export class ProductsService {
     let sortObj: Record<string, 1 | -1> = { createdAt: -1 };
     switch (sort) {
       case 'price_asc':
+      case 'price:asc':
         sortObj = { basePrice: 1 };
         break;
       case 'price_desc':
+      case 'price:desc':
         sortObj = { basePrice: -1 };
         break;
       case 'newest':
+      case 'createdAt:desc':
         sortObj = { createdAt: -1 };
         break;
       case 'best_seller':
+      case 'soldCount:desc':
         sortObj = { totalSold: -1 };
         break;
       case 'name_asc':
+      case 'name:asc':
         sortObj = { name: 1 };
+        break;
+      case 'avgRating:desc':
+        sortObj = { createdAt: -1 };
         break;
     }
 

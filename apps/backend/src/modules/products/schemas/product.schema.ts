@@ -187,6 +187,9 @@ export class Product extends Document {
   totalSold: number;
 
   @Prop({ default: false })
+  isFeatured: boolean;
+
+  @Prop({ default: false })
   isDeleted: boolean;
 }
 
