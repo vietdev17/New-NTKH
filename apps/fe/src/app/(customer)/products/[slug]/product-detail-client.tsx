@@ -103,6 +103,19 @@ export default function ProductDetailClient({ params }: { params: { slug: string
   const actualReviewCount = (reviewStats as any)?.totalReviews;
   const reviewCount = actualReviewCount ?? rating.count;
   const specs = p?.specifications || {};
+  // Bo cac dong thong so trung lap voi thong tin da hien o dau trang
+  const specEntries = Object.entries(specs).filter(([key]) => {
+    const k = key.trim().toLowerCase();
+    if (p?.brand && k === 'thương hiệu') return false;
+    if (p?.material && k === 'chất liệu') return false;
+    if (p?.origin && k === 'xuất xứ') return false;
+    return true;
+  });
+  // Do dai text thuan (bo HTML) de quyet dinh co can nut "Xem them" khong
+  const descriptionTextLength = useMemo(
+    () => String(p?.description || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().length,
+    [p?.description]
+  );
   const category = p?.categoryId;
 
   if (isLoading) {
@@ -601,15 +614,15 @@ export default function ProductDetailClient({ params }: { params: { slug: string
 
           {/* Description */}
           <TabsContent value="description">
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 lg:p-8">
+            <div className="relative bg-white rounded-2xl border border-gray-100 p-6 lg:p-8">
               <div
                 className={cn('prose prose-sm max-w-none text-gray-700 leading-relaxed', !showFullDesc && 'max-h-80 overflow-hidden relative')}
                 dangerouslySetInnerHTML={{ __html: p.description || '<p>Chưa có mô tả</p>' }}
               />
-              {!showFullDesc && (p.description?.length || 0) > 500 && (
-                <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-white to-transparent" />
+              {!showFullDesc && descriptionTextLength > 500 && (
+                <div className="pointer-events-none absolute bottom-20 left-0 right-0 h-20 bg-gradient-to-t from-white to-transparent" />
               )}
-              {(p.description?.length || 0) > 500 && (
+              {descriptionTextLength > 500 && (
                 <button
                   onClick={() => setShowFullDesc(!showFullDesc)}
                   className="flex items-center gap-1 text-primary-600 font-medium text-sm mt-4 hover:underline"
@@ -643,17 +656,18 @@ export default function ProductDetailClient({ params }: { params: { slug: string
                     <span className="text-sm font-medium text-gray-900">{p.origin}</span>
                   </div>
                 )}
-                {Object.entries(specs).map(([key, value]) => (
-                  <div key={key} className="flex justify-between py-3 border-b border-gray-100">
-                    <span className="text-sm text-gray-500">{key}</span>
-                    <span className="text-sm font-medium text-gray-900">{value as string}</span>
+                {specEntries.map(([key, value]) => (
+                  <div key={key} className="flex justify-between gap-4 py-3 border-b border-gray-100">
+                    <span className="text-sm text-gray-500 shrink-0">{key}</span>
+                    <span className="text-sm font-medium text-gray-900 text-right whitespace-pre-line">{value as string}</span>
                   </div>
                 ))}
                 {dimensions.map((dim) => (
-                  <div key={dim.id} className="flex justify-between py-3 border-b border-gray-100">
-                    <span className="text-sm text-gray-500">Kích thước ({dim.label})</span>
-                    <span className="text-sm font-medium text-gray-900">
-                      {dim.width}x{dim.depth}x{dim.height}cm, {dim.weight}kg
+                  <div key={dim.id} className="flex justify-between gap-4 py-3 border-b border-gray-100">
+                    <span className="text-sm text-gray-500 shrink-0">Kích thước{dim.label ? ` (${dim.label})` : ''}</span>
+                    <span className="text-sm font-medium text-gray-900 text-right">
+                      {[dim.width, dim.depth, dim.height].filter(Boolean).join('x')}cm
+                      {dim.weight ? `, ${dim.weight}kg` : ''}
                     </span>
                   </div>
                 ))}
